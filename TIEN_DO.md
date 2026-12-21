@@ -93,6 +93,7 @@ Ghi chú: báo cáo dự kiến MinIO; bản demo dùng kho lưu trữ cục b�
 - `RESET_HANG_DEM=true`: 03:00 mỗi đêm xóa dữ liệu và nạp lại dữ liệu mẫu.
 - Dockerfile tự kiểm tra và cài bù gói native của sharp (npm có lúc bỏ sót trên Alpine).
 - Đã giả lập môi trường Railway bằng Docker trên máy: 250/250 ca kiểm thử đạt.
+- **Đã triển khai thật:** https://t-stamp-production.up.railway.app (cần biến `PORT=4000` khớp cổng của domain). Đã kiểm tra đăng nhập, đơn hàng, báo cáo, tải ảnh, hộp thư demo.
 
 ## Việc còn lại trước khi nộp
 - ✅ Đã chạy thử `docker compose up -d --build` với Docker Desktop (22/12/2026): 4 container chạy, CSDL + dữ liệu mẫu tự tạo, email đến Mailpit, toàn bộ 250/250 ca kiểm thử đạt trên bản Docker. Đã bổ sung font cho image backend (trước đó chữ watermark hiện thành ô vuông).

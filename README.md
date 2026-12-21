@@ -139,6 +139,7 @@ Bản cloud dùng `Dockerfile` ở thư mục gốc: **một dịch vụ** (back
    | `JWT_SECRET` | một chuỗi ngẫu nhiên dài |
    | `DEMO_MODE` | `true` (bản demo công khai) |
    | `RESET_HANG_DEM` | `true` (03:00 mỗi đêm nạp lại dữ liệu mẫu) |
+   | `PORT` | `4000` (phải trùng cổng khai báo ở bước 5, nếu không sẽ lỗi 502) |
 
 4. Dịch vụ web → chuột phải → **Attach Volume**, mount path `/data` (ảnh được lưu bền, không mất khi khởi động lại).
 5. Dịch vụ web → **Settings → Networking → Generate Domain**, cổng `4000`. Link dạng `https://<ten>.up.railway.app`.
