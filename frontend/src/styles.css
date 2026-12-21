@@ -412,3 +412,12 @@ table.clickable tbody tr:hover td { background: var(--cream); }
   .site-nav a { padding: 6px 10px; font-size: 14px; }
   .user-menu .user-info { display: none; }
 }
+
+/* Đổi lịch (XL13) */
+.buoi-row { position: relative; }
+.buoi-row > div:nth-child(2) { flex: 1; }
+.buoi-action { align-self: flex-start; }
+.doi-lich { margin-top: 12px; padding: 14px; border: 1px dashed var(--gold); border-radius: 10px; background: var(--cream); }
+.doi-lich h4 { margin: 0 0 8px; }
+.slot.warn { border-color: #d89a2b; box-shadow: inset 0 0 0 1px #d89a2b; }
+.pre-line { white-space: pre-line; }

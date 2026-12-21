@@ -38,7 +38,10 @@ function TheBuoiChup({ b, onDone }) {
         </div>
         <div className="shoot-actions">
           {b.TrangThai === 'DaXepLich' && (
-            <button className="btn" disabled={!b.coTheBatDau} title={b.coTheBatDau ? '' : 'Mở từ 30 phút trước giờ chụp'} onClick={() => doiTrangThai('DangChup')}>▶ Bắt đầu chụp</button>
+            <>
+              <button className="btn" disabled={!b.coTheBatDau} onClick={() => doiTrangThai('DangChup')}>▶ Bắt đầu chụp</button>
+              {!b.coTheBatDau && <small className="muted center">Mở lúc {fmtNgayGio(new Date(new Date(b.BatDau).getTime() - 30 * 60000))}</small>}
+            </>
           )}
           {b.TrangThai === 'DangChup' && <button className="btn" onClick={() => doiTrangThai('HoanThanh')}>✓ Hoàn thành</button>}
           {['DangChup', 'HoanThanh'].includes(b.TrangThai) && b.TrangThaiDon === 'DaXepLich' && (

@@ -73,6 +73,56 @@ export function OrderList({ staff = false }) {
   );
 }
 
+// ---------------------------------------------------------------- Đổi lịch buổi chụp (XL13)
+const ngayCua = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+function FormDoiLich({ buoi, laQuanLy, onDong, onXong }) {
+  const [ngay, setNgay] = useState(ngayCua(buoi.BatDau));
+  const [thoiTiet, setThoiTiet] = useState(false);
+  const [slots, setSlots] = useState(null);
+  const [gio, setGio] = useState('');
+  const [lyDo, setLyDo] = useState('');
+  const [msg, setMsg] = useState(null);
+  const conHon24h = new Date(buoi.BatDau).getTime() - Date.now() >= 24 * 3600000;
+  useEffect(() => {
+    setSlots(null); setGio('');
+    api(`/doi-lich/buoi/${buoi.IDBuoiChup}/khung-gio?ngay=${ngay}${thoiTiet ? '&thoiTiet=1' : ''}`).then((d) => setSlots(d.slots)).catch((e) => setMsg({ text: e.message }));
+  }, [ngay, thoiTiet, buoi.IDBuoiChup]);
+  const chon = slots?.find((s) => s.gio === gio);
+  const gui = async (e) => {
+    e.preventDefault(); setMsg(null);
+    try {
+      const r = await api(`/doi-lich/buoi/${buoi.IDBuoiChup}`, { method: 'POST', body: { batDau: `${ngay}T${gio}`, lyDo, thoiTiet } });
+      onXong(r.message);
+    } catch (e2) { setMsg({ text: e2.message }); }
+  };
+  return (
+    <form className="doi-lich form" onSubmit={gui}>
+      <h4>Đổi lịch buổi chụp</h4>
+      {!conHon24h && !thoiTiet && <div className="alert error">Còn dưới 24 giờ trước giờ chụp cũ: chỉ Quản lý studio được đổi gấp do thời tiết.</div>}
+      <div className="grid-2">
+        <label>Ngày mới<input type="date" value={ngay} onChange={(e) => setNgay(e.target.value)} /></label>
+        {laQuanLy && <label className="check"><input type="checkbox" checked={thoiTiet} onChange={(e) => setThoiTiet(e.target.checked)} /> <span>Đổi gấp do thời tiết (bỏ qua quy định 24 giờ)</span></label>}
+      </div>
+      {!slots ? <p className="muted">Đang kiểm tra lịch trống…</p> : (
+        <div className="slots">
+          {slots.map((s) => (
+            <button type="button" key={s.gio} disabled={!s.trong} title={s.lyDo || (s.thoBiGo.length ? `Trùng lịch: ${s.thoBiGo.join(', ')} sẽ bị gỡ` : 'Còn trống')}
+              className={`slot ${gio === s.gio ? 'chosen' : ''} ${s.trong && s.thoBiGo.length ? 'warn' : ''}`} onClick={() => setGio(s.gio)}>{s.gio}</button>
+          ))}
+        </div>
+      )}
+      <p className="hint">Ô viền cam: còn phòng và còn thợ khác, nhưng thợ đang được phân công bị trùng lịch nên sẽ bị gỡ để Quản lý xếp lại.</p>
+      {chon?.thoBiGo?.length > 0 && <div className="alert">{chon.thoBiGo.join(', ')} đã có lịch khác lúc {gio}: sẽ bị gỡ khỏi buổi chụp này.</div>}
+      <label>Lý do đổi lịch<input required placeholder="VD: khách bận công tác, trời mưa…" value={lyDo} onChange={(e) => setLyDo(e.target.value)} /></label>
+      <Msg msg={msg} />
+      <div className="row-actions">
+        <button className="btn small" disabled={!gio}>Xác nhận đổi sang {gio || '…'}</button>
+        <button type="button" className="btn-ghost small" onClick={onDong}>Hủy</button>
+      </div>
+    </form>
+  );
+}
+
 // ---------------------------------------------------------------- Chi tiết
 export function OrderDetail({ staff = false }) {
   const { id } = useParams();
@@ -82,6 +132,7 @@ export function OrderDetail({ staff = false }) {
   const [msg, setMsg] = useState(null);
   const [thu, setThu] = useState({ soTien: '', phuongThuc: 'TienMat' });
   const [busy, setBusy] = useState(false);
+  const [doiLich, setDoiLich] = useState(null);
 
   const load = useCallback(() => api(`/don-hang/${id}`).then(setDon).catch((e) => setMsg({ text: e.message })), [id]);
   useEffect(() => { load(); }, [load]);
@@ -143,8 +194,15 @@ export function OrderDetail({ staff = false }) {
                   <div className="muted">
                     {b.PhanCong.length ? b.PhanCong.map((p) => `${p.hoTen} (${p.vaiTro === 'ThoChinh' ? 'thợ chính' : 'thợ phụ'})`).join(', ') : 'Chưa phân công nhiếp ảnh viên'}
                   </div>
-                  {staff && b.GhiChuPhatSinh && <div className="muted">Ghi chú phát sinh: {b.GhiChuPhatSinh}</div>}
+                  {staff && b.GhiChuPhatSinh && <div className="muted pre-line">Ghi chú phát sinh: {b.GhiChuPhatSinh}</div>}
+                  {staff && doiLich === b.IDBuoiChup && (
+                    <FormDoiLich buoi={b} laQuanLy={user.vaiTro === 'QuanLy'} onDong={() => setDoiLich(null)}
+                      onXong={(m) => { setDoiLich(null); setMsg({ type: 'success', text: m }); load(); }} />
+                  )}
                 </div>
+                {staff && ['ChoCoc', 'DaCoc', 'DaXepLich'].includes(don.TrangThai) && ['ChoXepLich', 'DaXepLich'].includes(b.TrangThai) && doiLich !== b.IDBuoiChup && (
+                  <button className="btn-ghost small buoi-action" onClick={() => setDoiLich(b.IDBuoiChup)}>Đổi lịch</button>
+                )}
               </div>
             ))}
           </div>

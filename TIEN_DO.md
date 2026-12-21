@@ -44,12 +44,22 @@ Ghi chú cho đợt sau: khoản thu tại quầy trước khi đủ cọc ghi l
 
 Ghi chú: báo cáo dự kiến MinIO; bản demo dùng kho lưu trữ cục bộ có URL ký để chạy được cả khi không có Docker. Chưa làm tải lên chia nhỏ/tải tiếp khi mất mạng (XL15 bước 1).
 
+## Bổ sung – XL13 Đổi lịch buổi chụp ✅ (đã kiểm thử 21/12/2026)
+- [x] Sale / Quản lý đổi lịch trong chi tiết đơn: chọn ngày, bảng khung giờ trống (giữ nguyên thời lượng, phòng/địa điểm), bắt buộc lý do
+- [x] Chỉ khi còn ≥ 24 giờ trước giờ chụp cũ; Quản lý được đổi gấp do thời tiết; buổi chưa bắt đầu, đơn chưa chụp
+- [x] Trùng phòng / hết công suất → báo lỗi kèm gợi ý khung giờ trống trong ngày
+- [x] Thợ đang được phân công bị trùng ở giờ mới → gỡ phân công; mất thợ chính → buổi về "Chờ xếp lịch", báo Quản lý xếp lại
+- [x] Lý do được ghi vào Ghi chú phát sinh; thông báo khách, nhân viên còn phân công, nhân viên bị gỡ
+- [x] Kiểm thử: `tests/xl13.test.mjs` 18 ca (tổng 143 ca qua `npm run test:api`)
+- Ghi chú: bảng trạng thái của báo cáo không có chuyển "Đã xếp lịch → Đã cọc", nên khi buổi về "Chờ xếp lịch" đơn vẫn giữ "Đã xếp lịch" cho đến khi Quản lý xếp lại
+
 ## Đợt 4 – Album, ghim nhận xét, duyệt
 - Phân công hậu kỳ + Deadline
 - XL17 Tải bản nháp (v1, v2…), checklist ghim
 - XL18 Xem album lật trang 2D, ghim nhận xét theo tọa độ 0–1, duyệt từng album, hết lượt sửa
 
 ## Đợt 5 – Hoàn tất
+- XL10 Hủy đơn (hoàn cọc 100% / 50% / 0% theo số ngày trước buổi chụp), hoàn tiền, đóng đơn bỏ ngang
 - Thanh toán phần còn lại, XL19 xuất file in (chặn khi còn nợ), XL20 bàn giao + điểm tích lũy, đánh giá
 - XL26 Tải ảnh thành phẩm (link 24h)
 - XL21/XL05 Chăm sóc khách hàng (cron nhắc lịch, nhắc hạn – mỗi mốc một lần)
