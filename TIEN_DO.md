@@ -87,5 +87,6 @@ Ghi chú: báo cáo dự kiến MinIO; bản demo dùng kho lưu trữ cục b�
 - **Khác báo cáo:** báo cáo xuất CSV (mở bằng Excel), chưa xuất PDF; Zalo/SMS là giả lập.
 
 ## Việc còn lại trước khi nộp
-- Cài Docker Desktop và chạy thử `docker compose up -d --build` trên máy sạch.
+- ✅ Đã chạy thử `docker compose up -d --build` với Docker Desktop (22/12/2026): 4 container chạy, CSDL + dữ liệu mẫu tự tạo, email đến Mailpit, toàn bộ 250/250 ca kiểm thử đạt trên bản Docker. Đã bổ sung font cho image backend (trước đó chữ watermark hiện thành ô vuông).
+- Nên nhờ một máy khác (chưa từng chạy dự án) clone từ GitHub và chạy thử lần cuối.
 - Chụp màn hình vào `03_Demo/screenshots`, quay video demo, đóng gói file zip nộp bài.
