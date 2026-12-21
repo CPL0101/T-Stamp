@@ -15,6 +15,7 @@ import PhotoSelectPage from './pages/PhotoSelectPage.jsx';
 import ApprovalPage from './pages/ApprovalPage.jsx';
 import Placeholder from './pages/Placeholder.jsx';
 import { AlbumReviewPage, AlbumWorkPage, AssignPostPage, MyAlbumsPage } from './pages/AlbumPages.jsx';
+import { CarePage, DashboardPage, ExportPage, FinishedPhotosPage, ReportsPage } from './pages/FinishPages.jsx';
 import { MENU_NHAN_VIEN } from './menu.js';
 
 const NHAN_VIEN = ['QuanLy', 'Sale', 'NhiepAnh', 'HauKy'];
@@ -32,6 +33,9 @@ const DA_XONG = {
   '/quan-tri/tai-anh': <UploadPage />,
   '/quan-tri/phan-cong-hau-ky': <AssignPostPage />,
   '/quan-tri/album': <MyAlbumsPage />,
+  '/quan-tri/xuat-file': <ExportPage />,
+  '/quan-tri/cham-soc': <CarePage />,
+  '/quan-tri/bao-cao': <ReportsPage />,
 };
 
 function GuestOnly({ children }) {
@@ -43,7 +47,7 @@ function GuestOnly({ children }) {
 // Trang gốc /quan-tri: chuyển tới trang đầu tiên phù hợp vai trò
 function StaffIndex() {
   const { user } = useAuth();
-  if (user.vaiTro === 'QuanLy') return <Placeholder title="Bảng điều khiển" dot={5} moTa="Tổng quan đơn hàng, doanh thu và công việc trong ngày." />;
+  if (user.vaiTro === 'QuanLy') return <DashboardPage />;
   return <Navigate to={user.trangChu} replace />;
 }
 
@@ -67,6 +71,7 @@ export default function App() {
         <Route path="/don-cua-toi/:id" element={K(<OrderDetail />)} />
         <Route path="/don-cua-toi/:id/chon-anh" element={K(<PhotoSelectPage />)} />
         <Route path="/don-cua-toi/:id/album/:idAlbum" element={K(<AlbumReviewPage />)} />
+        <Route path="/don-cua-toi/:id/thanh-pham" element={K(<FinishedPhotosPage />)} />
         <Route path="/tai-khoan" element={K(<ProfilePage />)} />
       </Route>
 

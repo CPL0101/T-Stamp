@@ -110,9 +110,10 @@ export async function chiTietDon(idDonHang) {
   const [[{ soAnh }]] = await pool.query(
     `SELECT COUNT(*) AS soAnh FROM Anh a JOIN BuoiChup b ON b.IDBuoiChup = a.IDBuoiChup WHERE b.IDDonHang = ? AND a.DaXoaFile = FALSE`, [idDonHang]);
   const [album] = await pool.query(
-    `SELECT al.IDAlbum, al.TenAlbum, al.TrangThai, al.Deadline, al.SoTrangCamKet, al.SoLanSuaToiDa, al.SoLanSuaDaDung, n.HoTen AS TenHauKy
+    `SELECT al.IDAlbum, al.TenAlbum, al.TrangThai, al.Deadline, al.SoTrangCamKet, al.SoLanSuaToiDa, al.SoLanSuaDaDung, al.ThoiGianXuatFile, n.HoTen AS TenHauKy
        FROM Album al LEFT JOIN NhanVien n ON n.IDNhanVien = al.IDNhanVienHauKy WHERE al.IDDonHang = ?`, [idDonHang]);
   const tien = await congNo(null, idDonHang);
   const coc = Math.round((tien.tongGiaTri * dh.PhanTramCoc) / 100 / 1000) * 1000;
-  return { ...dh, phuTro, buoiChup, thanhToan, phuPhi, lichSu, phienChonAnh, soAnh: Number(soAnh), album, taiChinh: { ...tien, tienCoc: coc } };
+  const [[danhGia]] = await pool.query(`SELECT SoSao, NoiDung, NgayTao FROM DanhGia WHERE IDDonHang = ?`, [idDonHang]);
+  return { ...dh, phuTro, buoiChup, thanhToan, phuPhi, lichSu, phienChonAnh, soAnh: Number(soAnh), album, danhGia: danhGia || null, taiChinh: { ...tien, tienCoc: coc } };
 }

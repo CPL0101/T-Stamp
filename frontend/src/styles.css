@@ -512,3 +512,32 @@ table.clickable tbody tr:hover td { background: var(--cream); }
 .chosen-grid figcaption { display: grid; gap: 2px; font-size: 12px; margin-top: 4px; }
 .chosen-grid .ghi-chu { color: var(--err); font-style: italic; }
 .chosen-grid a { color: var(--gold); }
+
+/* ---------- Đợt 5: hoàn tất, hủy đơn, chăm sóc khách, báo cáo ---------- */
+.stars { display: inline-flex; gap: 2px; }
+.stars button { background: none; border: 0; padding: 0 1px; font-size: 22px; line-height: 1; color: var(--line); cursor: pointer; }
+.stars button.on { color: var(--gold); }
+.stars button:disabled { cursor: default; font-size: 16px; }
+.hold-banner.ok { background: var(--ok-bg); border-color: #b9dcc6; }
+.huy-row { display: flex; justify-content: flex-end; margin: 8px 0 16px; }
+.huy-box { border-color: #efc6c1; }
+.huy-box p { line-height: 1.6; }
+.btn.danger-bg { background: var(--err); border-color: var(--err); }
+.chosen-grid.big { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.chosen-grid.big figcaption a { display: block; font-size: 13px; margin-top: 2px; }
+.filter-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.filter-row label { min-width: 170px; }
+.report-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
+.report-grid .card { margin: 0; }
+.bar-chart { display: flex; align-items: flex-end; gap: 4px; height: 180px; padding-top: 8px; overflow-x: auto; }
+.bar-col { flex: 1 0 22px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; height: 100%; }
+.bar-col .bar { width: 70%; min-height: 2px; background: var(--gold); border-radius: 4px 4px 0 0; }
+.bar-col .bar.neg { background: var(--err); }
+.bar-col small { font-size: 10px; color: var(--muted); margin-top: 4px; white-space: nowrap; }
+.todo-row { display: flex; justify-content: space-between; padding: 9px 4px; border-bottom: 1px solid var(--line); color: var(--muted); text-decoration: none; }
+.todo-row.co { color: var(--ink); }
+.todo-row.co b { color: var(--err); }
+.todo-row:hover { background: var(--cream); }
+.form-stack { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+.form-stack > .btn, .form-stack > .row-actions { align-self: flex-start; }
+.form-stack label { display: flex; flex-direction: column; gap: 4px; }

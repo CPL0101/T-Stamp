@@ -24,6 +24,15 @@ async function sauKhiThuTien(conn, idDonHang, idNguoiThucHien) {
     await doiTrangThai(conn, idDonHang, 'DaCoc', idNguoiThucHien);
     await conn.query(`UPDATE DonHang SET HanGiuCho = NULL WHERE IDDonHang = ?`, [idDonHang]);
   }
+  // Đã tất toán => báo hậu kỳ xuất file in (XL19)
+  if (dh.TrangThai === 'ChoTatToan' && tien.conLai <= 0) {
+    const [al] = await conn.query(`SELECT a.IDNhanVienHauKy, d.MaDonHang FROM Album a JOIN DonHang d ON d.IDDonHang = a.IDDonHang
+                                    WHERE a.IDDonHang = ? AND a.TrangThai = 'DaDuyet' AND a.IDNhanVienHauKy IS NOT NULL`, [idDonHang]);
+    for (const a of al) {
+      await guiThongBao(conn, { idNhanVien: a.IDNhanVienHauKy, idDonHang, loai: 'GiaoViec', moc: `XF${idDonHang}:${a.IDNhanVienHauKy}`,
+        tieuDe: `Đơn ${a.MaDonHang} đã tất toán – xuất file in`, noiDung: 'Khách đã thanh toán đủ. Vui lòng xuất file in và ảnh thành phẩm.' });
+    }
+  }
   return tien;
 }
 

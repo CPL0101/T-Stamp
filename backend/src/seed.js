@@ -258,10 +258,45 @@ async function seedDonHangMau() {
         [1, 0.5, 0.86, 'Đổi tên album thành "Gia đình Bùi – Xuân 2027"', 'Mo'],
         [2, 0.25, 0.5, 'Thay ảnh bên trái bằng ảnh cả nhà cười', 'Mo'],
         [5, 0.7, 0.3, 'Xóa giúp người đi đường phía sau', 'Mo']] }], khach: k3 });
+
+    // ---- Đợt 5: tất toán, xuất file, bàn giao, đánh giá, hủy đơn ----
+    const hk2 = await nv('hauky2@tstamp.test');
+    const ky = (khach, trangThai, ngayTaoTruoc, soNgayChup, daTra) => taoDon({ khach, tenGoi: 'Kỷ yếu cá nhân', trangThai, ngayTaoTruoc,
+      buoi: [{ soNgay: soNgayChup, gio: 9, phong: 3, trangThai: 'HoanThanh' }], phanCong: [[na1]],
+      thanhToan: [{ loai: 'Coc', soTien: 750000, phuongThuc: 'CongThanhToan' }, ...(daTra ? [{ loai: 'ConLai', soTien: 750000, phuongThuc: 'ChuyenKhoan' }] : [])] });
+    // 11. Album đã duyệt, khách chưa tất toán 750.000 đ (thanh toán qua cổng → hậu kỳ xuất file)
+    const g11 = await ky(k4, 'ChoTatToan', 25, -15, false);
+    // 12. Đã tất toán + xuất file, đang in → Sale bàn giao; khách tải ảnh thành phẩm
+    const g12 = await ky(k2, 'DangIn', 28, -18, true);
+    // 13. Hoàn thành, chưa đánh giá (khach@)
+    const g13 = await ky(k1, 'HoanThanh', 40, -30, true);
+    // 14. Hoàn thành, đánh giá 2 sao → Quản lý / CSKH liên hệ lại
+    const g14 = await ky(k3, 'HoanThanh', 45, -35, true);
+    for (const [g, k, so] of [[g11, k4, 'K11'], [g12, k2, 'K12'], [g13, k1, 'K13'], [g14, k3, 'K14']]) {
+      anhCanTao.push({ idBuoi: g.dsBuoi[0], soAnh: 15, idNhanVien: na1.IDNhanVien, tienTo: so });
+      phienCanTao.push({ idDon: g.idDon, idKhachHang: k.IDKhachHang, hanMuc: 15, chon: 15, chot: true });
+    }
+    albumCanTao.push({ idDon: g11.idDon, ten: 'Album Kỷ yếu', soTrang: 10, soSua: 2, daDung: 1, hk: hk2, trangThai: 'DaDuyet', han: -8, khach: k4,
+      phienBan: [{ trangThai: 'YeuCauSua', ghim: [[4, 0.5, 0.5, 'Đổi ảnh khác giúp mình', 'DaXuLy']] }, { trangThai: 'DaDuyet', ghim: [] }] });
+    albumCanTao.push({ idDon: g12.idDon, ten: 'Album Kỷ yếu', soTrang: 10, soSua: 2, daDung: 0, hk: hk2, trangThai: 'DaXuatFile', han: -10, khach: k2, xuatFile: true, phienBan: [{ trangThai: 'DaDuyet', ghim: [] }] });
+    albumCanTao.push({ idDon: g13.idDon, ten: 'Album Kỷ yếu', soTrang: 10, soSua: 2, daDung: 0, hk: hk1, trangThai: 'DaXuatFile', han: -22, khach: k1, xuatFile: true, hoanThanh: 2, phienBan: [{ trangThai: 'DaDuyet', ghim: [] }] });
+    albumCanTao.push({ idDon: g14.idDon, ten: 'Album Kỷ yếu', soTrang: 10, soSua: 2, daDung: 0, hk: hk2, trangThai: 'DaXuatFile', han: -27, khach: k3, xuatFile: true, hoanThanh: 10, tre: true,
+      danhGia: [2, 'Giao album trễ hơn hẹn, ảnh in hơi tối'], phienBan: [{ trangThai: 'DaDuyet', ghim: [] }] });
+    // 15. Đã chụp 50 ngày trước, khách không chọn ảnh, nhắc lần cuối 35 ngày trước → Quản lý có thể đóng bỏ ngang
+    const g15 = await taoDon({ khach: k2, tenGoi: 'Gia đình', trangThai: 'DaChup', ngayTaoTruoc: 60,
+      buoi: [{ soNgay: -50, gio: 10, phong: 1, trangThai: 'HoanThanh' }], phanCong: [[na2]],
+      thanhToan: [{ loai: 'Coc', soTien: 1750000, phuongThuc: 'TienMat' }] });
+    anhCanTao.push({ idBuoi: g15.dsBuoi[0], soAnh: 8, idNhanVien: na2.IDNhanVien, tienTo: 'BN' });
+    phienCanTao.push({ idDon: g15.idDon, idKhachHang: k2.IDKhachHang, hanMuc: 20, chon: 0, chot: false });
+    await conn.query(`UPDATE ThongBao SET ThoiGianGui = DATE_SUB(NOW(), INTERVAL 35 DAY) WHERE IDDonHang = ?`, [g15.idDon]);
+    await conn.query(`INSERT INTO ThongBao (IDKhachHang, IDDonHang, LoaiThongBao, Kenh, MocKichHoat, TieuDe, NoiDung, TrangThai, ThoiGianGui)
+                      VALUES (?, ?, 'NhacChonAnh', 'Zalo', ?, 'Nhắc chọn ảnh', 'Vui lòng chọn ảnh.', 'DaGui', DATE_SUB(NOW(), INTERVAL 35 DAY))`, [k2.IDKhachHang, g15.idDon, `${g15.idDon}:DaChup:9`]);
+    // Đơn 2 (Cưới VIP, chụp sau 9 ngày): khách gửi yêu cầu hủy, chờ Quản lý xác nhận (mức hoàn 100%)
+    await conn.query(`UPDATE DonHang SET YeuCauHuy = 'Cô dâu phải đi công tác nước ngoài đột xuất', NgayYeuCauHuy = DATE_SUB(NOW(), INTERVAL 2 HOUR) WHERE MaDonHang LIKE '%-00002'`);
   });
 
   // Ảnh mẫu: tạo file JPEG, ghi bản ghi Anh, tạo preview có watermark (ngoài transaction vì tác vụ đọc lại CSDL)
-  const { ghi } = await import('./services/storage.js');
+  const { ghi, doc } = await import('./services/storage.js');
   const { taoPreview } = await import('./services/anh.js');
   for (const a of anhCanTao) {
     const [[b]] = await pool.query(`SELECT IDDonHang FROM BuoiChup WHERE IDBuoiChup = ?`, [a.idBuoi]);
@@ -297,8 +332,12 @@ async function seedDonHangMau() {
       `SELECT a.FileGocKey FROM ChiTietChonAnh c JOIN PhienChonAnh pc ON pc.IDPhienChon = c.IDPhienChon JOIN Anh a ON a.IDAnh = c.IDAnh
         WHERE pc.IDDonHang = ? ORDER BY a.TenFile`, [al.idDon]);
     for (const [v, pb] of al.phienBan.entries()) {
-      const [rp] = await pool.query(`INSERT INTO PhienBanNhap (IDAlbum, SoPhienBan, TrangThai, IDNguoiUpload, NgayUpload) VALUES (?, ?, ?, ?, DATE_SUB(NOW(), INTERVAL 1 DAY))`,
-        [r.insertId, v + 1, pb.trangThai, al.hk.IDNhanVien]);
+      // Bản v1 nộp trước hạn 1 ngày (album có cờ tre: nộp trễ 3 ngày); các bản sửa cách nhau 2 ngày, không vượt quá hiện tại
+      const lech = (al.tre ? 3 : -1) + v * 2;
+      const [rp] = await pool.query(
+        `INSERT INTO PhienBanNhap (IDAlbum, SoPhienBan, TrangThai, IDNguoiUpload, NgayUpload)
+         VALUES (?, ?, ?, ?, LEAST(DATE_SUB(NOW(), INTERVAL ? HOUR), DATE_ADD(DATE_SUB(CURDATE(), INTERVAL ? DAY), INTERVAL ? DAY) + INTERVAL 15 HOUR))`,
+        [r.insertId, v + 1, pb.trangThai, al.hk.IDNhanVien, 2 * (al.phienBan.length - v), -al.han, lech]);
       const idTrang = {};
       for (let i = 1; i <= al.soTrang; i++) {
         const key = `don/${al.idDon}/album/${r.insertId}/nhap/mau-v${v + 1}-${i}.jpg`;
@@ -309,9 +348,32 @@ async function seedDonHangMau() {
         idTrang[i] = rt.insertId;
       }
       for (const [trang, x, y, noiDung, tt] of pb.ghim) {
-        await pool.query(`INSERT INTO GhimNhanXet (IDTrang, IDNguoiTao, ToaDoX, ToaDoY, NoiDung, TrangThai) VALUES (?, ?, ?, ?, ?, ?)`,
-          [idTrang[trang], al.khach.IDNguoiDung, x, y, noiDung, tt]);
+        await pool.query(`INSERT INTO GhimNhanXet (IDTrang, IDNguoiTao, ToaDoX, ToaDoY, NoiDung, TrangThai, IDNguoiXuLy, ThoiGianXuLy) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          [idTrang[trang], al.khach.IDNguoiDung, x, y, noiDung, tt, tt === 'Mo' ? null : al.hk.IDNhanVien, tt === 'Mo' ? null : new Date()]);
       }
+    }
+    if (['DaDuyet', 'DaXuatFile'].includes(al.trangThai)) await pool.query(`UPDATE Album SET NgayHoanThanh = DATE_SUB(NOW(), INTERVAL 5 DAY) WHERE IDAlbum = ?`, [r.insertId]);
+    if (al.xuatFile) {
+      // File in + ảnh thành phẩm như khi hậu kỳ bấm "Xuất file in"
+      const { trangIn } = await import('./routes/hoanTat.js');
+      const thuMuc = `don/${al.idDon}/album/${r.insertId}/in/`;
+      const [ts] = await pool.query(`SELECT t.SoTrang, t.FileKey FROM TrangAlbum t JOIN PhienBanNhap p ON p.IDPhienBan = t.IDPhienBan WHERE p.IDAlbum = ? AND p.TrangThai = 'DaDuyet'`, [r.insertId]);
+      for (const t of ts) await ghi(`${thuMuc}trang-${String(t.SoTrang).padStart(2, '0')}.jpg`, await trangIn(await doc(t.FileKey)));
+      await pool.query(`UPDATE Album SET FileInAnKey = ?, IDNguoiXuatFile = ?, ThoiGianXuatFile = DATE_SUB(NOW(), INTERVAL 3 DAY) WHERE IDAlbum = ?`, [thuMuc, al.hk.IDNhanVien, r.insertId]);
+      const [ds] = await pool.query(`SELECT a.IDAnh, a.FileGocKey FROM Anh a JOIN BuoiChup b ON b.IDBuoiChup = a.IDBuoiChup WHERE b.IDDonHang = ?`, [al.idDon]);
+      for (const a of ds) {
+        const key = a.FileGocKey.replace('/goc/', '/thanhpham/');
+        await ghi(key, await doc(a.FileGocKey));
+        await pool.query(`UPDATE Anh SET FileThanhPhamKey = ? WHERE IDAnh = ?`, [key, a.IDAnh]);
+      }
+    }
+    if (al.hoanThanh) {
+      await pool.query(`UPDATE DonHang SET NgayHoanThanh = DATE_SUB(NOW(), INTERVAL ? DAY), HanLuuTru = DATE_ADD(DATE_SUB(CURDATE(), INTERVAL ? DAY), INTERVAL 6 MONTH) WHERE IDDonHang = ?`, [al.hoanThanh, al.hoanThanh, al.idDon]);
+      await pool.query(`UPDATE LichSuTrangThai SET ThoiGian = DATE_SUB(NOW(), INTERVAL ? DAY) WHERE IDDonHang = ? AND TrangThaiMoi = 'HoanThanh'`, [al.hoanThanh, al.idDon]);
+      await pool.query(`UPDATE KhachHang SET DiemTichLuy = DiemTichLuy + 15 WHERE IDKhachHang = ?`, [al.khach.IDKhachHang]);
+    }
+    if (al.danhGia) {
+      await pool.query(`INSERT INTO DanhGia (IDDonHang, IDKhachHang, SoSao, NoiDung, NgayTao) VALUES (?, ?, ?, ?, DATE_SUB(NOW(), INTERVAL 8 DAY))`, [al.idDon, al.khach.IDKhachHang, ...al.danhGia]);
     }
   }
 }

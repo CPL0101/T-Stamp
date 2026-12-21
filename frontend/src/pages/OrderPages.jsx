@@ -1,5 +1,6 @@
 // IV.1.5 Theo dõi tiến độ đơn hàng (khách) · IV.2.2 Danh sách đơn hàng · IV.2.3 Chi tiết đơn, thu tiền tại quầy (Sale)
 import { AlbumBadge } from './AlbumPages.jsx';
+import { HoanTatPanel } from './FinishPages.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, formatTien } from '../api.js';
@@ -180,6 +181,7 @@ export function OrderDetail({ staff = false }) {
         </div>
       )}
       {don.LyDoHuy && <div className="alert error">Lý do hủy: {don.LyDoHuy}</div>}
+      <HoanTatPanel don={don} staff={staff} user={user} load={load} setMsg={setMsg} thanhToanOnline={thanhToanOnline} busy={busy} />
 
       <div className="card"><h3>Tiến độ</h3><Timeline don={don} /></div>
 

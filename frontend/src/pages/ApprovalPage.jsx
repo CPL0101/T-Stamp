@@ -1,8 +1,9 @@
 // Giao diện IV.3.2 Phê duyệt (Quản lý studio): duyệt phụ phí phát sinh (XL25), mở lại phiên chọn ảnh (XL16).
-// Hủy đơn, hoàn tiền, đóng đơn bỏ ngang (XL10) bổ sung ở đợt 5.
+// Hủy đơn, hoàn tiền, đóng đơn bỏ ngang (XL10): tab dùng CancelTab trong FinishPages.jsx.
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api, formatTien } from '../api.js';
+import { CancelTab } from './FinishPages.jsx';
 import { Msg, StatusBadge, fmtNgayGio } from '../components/common.jsx';
 
 const TEN_PP = { ChoDuyet: 'Chờ duyệt', DaDuyet: 'Đã duyệt', TuChoi: 'Từ chối' };
@@ -23,6 +24,8 @@ function NutLyDo({ nhan, goiY, onGui, danger }) {
 
 export default function ApprovalPage() {
   const [tab, setTab] = useState('phuPhi');
+  const [soHuy, setSoHuy] = useState(0);
+  useEffect(() => { api('/hoan-tat/huy').then((d) => setSoHuy(d.yeuCau.length)).catch(() => {}); }, []);
   const [phuPhi, setPhuPhi] = useState([]);
   const [phien, setPhien] = useState([]);
   const [msg, setMsg] = useState(null);
@@ -44,7 +47,7 @@ export default function ApprovalPage() {
       <div className="tabs">
         <button className={tab === 'phuPhi' ? 'on' : ''} onClick={() => setTab('phuPhi')}>Phụ phí phát sinh {choDuyet > 0 && <span className="count">{choDuyet}</span>}</button>
         <button className={tab === 'chonAnh' ? 'on' : ''} onClick={() => setTab('chonAnh')}>Mở lại phiên chọn ảnh {daChot > 0 && <span className="count muted-count">{daChot}</span>}</button>
-        <button disabled title="Bổ sung ở đợt 5">Hủy đơn & hoàn tiền (đợt 5)</button>
+        <button className={tab === 'huy' ? 'on' : ''} onClick={() => setTab('huy')}>Hủy đơn & hoàn tiền {soHuy > 0 && <span className="count">{soHuy}</span>}</button>
       </div>
       <Msg msg={msg} />
 
@@ -81,6 +84,7 @@ export default function ApprovalPage() {
         </div>
       )}
 
+      {tab === 'huy' && <CancelTab onDem={setSoHuy} />}
       {tab === 'chonAnh' && (
         <div className="card">
           <p className="hint">Chỉ mở lại được phiên đã chốt khi chưa album nào của đơn có bản nháp. Đơn đang hậu kỳ sẽ quay về "Đã chụp"; khi khách chốt lại, Deadline album được tính lại.</p>

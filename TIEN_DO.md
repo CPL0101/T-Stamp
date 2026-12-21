@@ -5,7 +5,7 @@ File này ghi lại đã làm gì và việc tiếp theo, để bất kỳ phiê
 ## Đợt 1 – Nền tảng ✅ (đã chạy thử với MySQL 8.4 cài trên máy – 21/12/2026)
 - [x] Cấu trúc thư mục nộp bài (`01_BaoCao`, `02_SourceCode`, `03_Demo`, `HUONG_DAN_CHAY.md`)
 - [x] `database/schema.sql`: 23 bảng đúng mục III.4 báo cáo + VIEW `V_TaiChinhDonHang`, `V_CongNoDonHang`
-  - Cột bổ sung so với báo cáo: `GoiDichVu.MoTa`, `PhuPhi.LyDoTuChoi`, `GhimNhanXet.NgayTao`, `ThongBao.TieuDe/NoiDung/DaDoc`, `PhienChonAnh.LyDoMoLai`
+  - Cột bổ sung so với báo cáo: `GoiDichVu.MoTa`, `PhuPhi.LyDoTuChoi`, `GhimNhanXet.NgayTao`, `ThongBao.TieuDe/NoiDung/DaDoc`, `PhienChonAnh.LyDoMoLai`, `DonHang.YeuCauHuy/NgayYeuCauHuy`
 - [x] Backend tự tạo CSDL khi khởi động lần đầu và nạp dữ liệu mẫu (`seed.js`)
 - [x] XL01 Đăng nhập: bcrypt, sai 5 lần khóa 15 phút, quên mật khẩu (link 15 phút, dùng một lần)
 - [x] XL23 Đăng ký khách hàng: kiểm tra định dạng, đồng ý NĐ 13/2023, OTP liên kết hồ sơ do Sale tạo hộ
@@ -72,10 +72,20 @@ Ghi chú: báo cáo dự kiến MinIO; bản demo dùng kho lưu trữ cục b�
 - [x] Dữ liệu mẫu: đơn 00008 album chờ phân công · 00009 bản v1 chờ khách duyệt (khach@) · 00010 khách yêu cầu sửa 3 ghim (hauky@)
 - [x] Kiểm thử: `tests/dot4.test.mjs` 47 ca (tổng 198 ca qua `npm run test:api`)
 
-## Đợt 5 – Hoàn tất
-- XL10 Hủy đơn (hoàn cọc 100% / 50% / 0% theo số ngày trước buổi chụp), hoàn tiền, đóng đơn bỏ ngang
-- Thanh toán phần còn lại, XL19 xuất file in (chặn khi còn nợ), XL20 bàn giao + điểm tích lũy, đánh giá
-- XL26 Tải ảnh thành phẩm (link 24h)
-- XL21/XL05 Chăm sóc khách hàng (cron nhắc lịch, nhắc hạn – mỗi mốc một lần)
-- XL22 Báo cáo (dòng tiền, doanh thu, tỷ lệ chốt, hiệu suất hậu kỳ) + xuất Excel/PDF; bảng điều khiển
-- Seed đơn ở mọi trạng thái; ảnh chụp màn hình vào `03_Demo/screenshots`; đóng gói file zip nộp bài
+## Đợt 5 – Hoàn tất ✅ (đã kiểm thử 21/12/2026)
+- **Tất toán:** khách thanh toán phần còn lại qua cổng giả lập hoặc Sale thu tại quầy; đủ tiền thì hậu kỳ nhận thông báo xuất file.
+- **XL19 Xuất file in** (Hậu kỳ, `/quan-tri/xuat-file`): chặn khi còn nợ; mỗi trang 300 dpi, CMYK, lề xén 3 mm; đồng thời tạo ảnh thành phẩm. Album xuất xong → đơn "Đang in".
+- **XL20 Bàn giao** (Sale, nút trong chi tiết đơn): Đang in → Hoàn thành, hạn lưu trữ 6 tháng, cộng điểm tích lũy (1 điểm / 100.000 đ). **Đánh giá** 1–5 sao, mỗi đơn một lần; ≤ 2 sao báo Quản lý.
+- **XL26 Ảnh thành phẩm** (khách, `/don-cua-toi/:id/thanh-pham`): file không watermark, link 24 giờ, nút tải tất cả.
+- **XL10 Hủy đơn:** khách gửi yêu cầu (đơn chưa cọc thì hủy ngay); Quản lý xác nhận/từ chối ở tab "Hủy đơn & hoàn tiền" trang Phê duyệt. Mức hoàn theo số ngày lịch trước buổi chụp đầu: ≥ 7 ngày 100%, 3–6 ngày 50%, < 3 ngày 0%. Hủy → hủy buổi chụp, gỡ ekip, tạo lệnh hoàn tiền "Chờ xử lý" để Sale xác nhận đã chuyển khoản. Đơn đã chụp chỉ đóng bỏ ngang (không hoàn) khi khách im lặng > 30 ngày sau lần nhắc cuối.
+- **XL21 Chăm sóc khách hàng:** cron tự nhắc lịch chụp trước 24 giờ (khách + ekip), nhắc chọn ảnh / duyệt layout / tất toán vào ngày 3, 6, 9, nhắc đánh giá sau 3 ngày; mỗi mốc gửi một lần. Trang Sale `/quan-tri/cham-soc`: danh sách cần nhắc + gửi nhắc thủ công (giới hạn 12 giờ), đánh giá thấp, lệnh hoàn tiền.
+- **XL27 Lưu trữ:** nhắc trước 7 ngày, quá hạn thì xóa file ảnh và đánh dấu `DaXoaFile`.
+- **XL22 Báo cáo** (`/quan-tri/bao-cao`): dòng tiền (trừ hoàn tiền), doanh thu ghi nhận, tỷ lệ chốt đơn, theo gói, khách mới/quay lại, nguồn khách, điểm đánh giá, hiệu suất hậu kỳ (bản nháp đầu đúng hạn) và nhiếp ảnh; xuất Excel (CSV UTF-8). **Bảng điều khiển** Quản lý: việc chờ xử lý, lịch chụp hôm nay, đơn theo trạng thái.
+- **Cột thêm:** `DonHang.YeuCauHuy`, `DonHang.NgayYeuCauHuy` (yêu cầu hủy chờ Quản lý xác nhận).
+- **Dữ liệu mẫu mới:** đơn 11 chờ tất toán (khach4), 12 đang in (khach2), 13 hoàn thành chưa đánh giá (khach), 14 hoàn thành 2★ (khach3), 15 bỏ ngang (khach2); đơn 2 có yêu cầu hủy.
+- Kiểm thử: `tests/dot5.test.mjs` 52 ca; toàn bộ `npm run test:api` **250/250 đạt**.
+- **Khác báo cáo:** báo cáo xuất CSV (mở bằng Excel), chưa xuất PDF; Zalo/SMS là giả lập.
+
+## Việc còn lại trước khi nộp
+- Cài Docker Desktop và chạy thử `docker compose up -d --build` trên máy sạch.
+- Chụp màn hình vào `03_Demo/screenshots`, quay video demo, đóng gói file zip nộp bài.

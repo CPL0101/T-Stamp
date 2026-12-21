@@ -30,7 +30,7 @@ r = await call('POST', `/album/${a1.IDAlbum}/tao-trang-mau`, null, tHK2); check(
 r = await call('PUT', `/album/${a1.IDAlbum}/phan-cong`, { idNhanVien: hk2.IDNhanVien }, tQL); check('assign album', r.s === 200, r);
 check('album → DangThietKe', (await al('00008')).TrangThai === 'DangThietKe');
 r = await call('GET', '/thong-bao', null, tHK2); check('editor notified', r.d.ds.some((t) => /Album mới được giao/.test(t.TieuDe)), r.d.ds.slice(0, 2));
-r = await call('GET', '/album/cua-toi', null, tHK2); check('my albums list', r.s === 200 && r.d.albums.length === 1, r.d);
+r = await call('GET', '/album/cua-toi', null, tHK2); check('my albums list', r.s === 200 && r.d.albums.some((x) => x.IDAlbum === a1.IDAlbum && x.TrangThai === 'DangThietKe'), r.d);
 
 // ---- XL17 tải bản nháp
 r = await call('POST', `/album/${a1.IDAlbum}/tao-trang-mau`, null, tHK); check('other editor cannot upload', r.s === 403, r);

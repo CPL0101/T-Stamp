@@ -20,6 +20,8 @@ import chonAnhRoutes from './routes/chonAnh.js';
 import phuPhiRoutes from './routes/phuPhi.js';
 import doiLichRoutes from './routes/doiLich.js';
 import albumRoutes from './routes/album.js';
+import hoanTatRoutes from './routes/hoanTat.js';
+import baoCaoRoutes from './routes/baoCao.js';
 import { startCron } from './services/cron.js';
 
 const app = express();
@@ -43,6 +45,8 @@ app.use('/api/chon-anh', chonAnhRoutes);
 app.use('/api/phu-phi', phuPhiRoutes);
 app.use('/api/doi-lich', doiLichRoutes);
 app.use('/api/album', albumRoutes);
+app.use('/api/hoan-tat', hoanTatRoutes);
+app.use('/api/bao-cao', baoCaoRoutes);
 
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Không tìm thấy API')));
 
