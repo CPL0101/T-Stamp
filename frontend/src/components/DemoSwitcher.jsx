@@ -37,6 +37,7 @@ export default function DemoSwitcher() {
               <span><b>{a.HoTen}</b><small>{TEN_VAI_TRO[a.VaiTro]} · {a.Email}</small></span>
             </button>
           ))}
+          <a className="demo-inbox" href="/hop-thu-demo" target="_blank" rel="noreferrer">📬 Hộp thư demo (email của tài khoản demo)</a>
           {err && <div className="alert error">{err}</div>}
         </div>
       )}

@@ -16,6 +16,7 @@ import ApprovalPage from './pages/ApprovalPage.jsx';
 import Placeholder from './pages/Placeholder.jsx';
 import { AlbumReviewPage, AlbumWorkPage, AssignPostPage, MyAlbumsPage } from './pages/AlbumPages.jsx';
 import { CarePage, DashboardPage, ExportPage, FinishedPhotosPage, ReportsPage } from './pages/FinishPages.jsx';
+import DemoInboxPage from './pages/DemoInboxPage.jsx';
 import { MENU_NHAN_VIEN } from './menu.js';
 
 const NHAN_VIEN = ['QuanLy', 'Sale', 'NhiepAnh', 'HauKy'];
@@ -62,6 +63,7 @@ export default function App() {
       <Route path="/quen-mat-khau" element={<ForgotPasswordPage />} />
       <Route path="/dat-mat-khau" element={<SetPasswordPage />} />
       <Route path="/cong-thanh-toan" element={<GatewayPage />} />
+      <Route path="/hop-thu-demo" element={<DemoInboxPage />} />
       <Route path="/phieu-thu/:id" element={<RequireRole roles={MOI_NGUOI}><ReceiptPage /></RequireRole>} />
 
       <Route element={<CustomerLayout />}>

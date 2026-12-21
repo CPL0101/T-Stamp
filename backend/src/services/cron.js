@@ -1,5 +1,6 @@
 // Bộ hẹn giờ (tác nhân "Bộ hẹn giờ" trong báo cáo) – chạy định kỳ mỗi phút.
 // XL09: hủy giữ chỗ quá hạn (đơn Chờ cọc quá HanGiuCho chưa đặt cọc => Đã hủy, giải phóng khung giờ)
+import { config } from '../config.js';
 import { pool, withTransaction } from '../db.js';
 import { doiTrangThai, guiThongBao } from './donHang.js';
 import { xoa } from './storage.js';
@@ -78,8 +79,20 @@ export async function donDuLieuHetHan() {
   if (anh.length) console.log(`[cron] Đã xóa ${anh.length} ảnh hết hạn lưu trữ`);
 }
 
+let ngayDaReset = null;
+async function resetHangDem() {
+  if (!config.demoMode || !config.resetHangDem) return;
+  const now = new Date();
+  const ngay = now.toLocaleDateString('sv-SE');
+  if (now.getHours() !== 3 || ngayDaReset === ngay) return;
+  ngayDaReset = ngay;
+  const { datLaiDuLieuDemo } = await import('./resetDemo.js');
+  await datLaiDuLieuDemo();
+}
+
 export function startCron() {
   const chay = () => {
+    resetHangDem().catch((e) => console.error('[cron] reset', e.message));
     huyGiuChoQuaHan().catch((e) => console.error('[cron]', e.message));
     thuLaiPreview().catch((e) => console.error('[cron] preview', e.message)); // XL15: thử lại ảnh chưa có preview
     nhacTuDong().catch((e) => console.error('[cron] nhắc', e.message)); // XL21

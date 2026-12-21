@@ -124,7 +124,28 @@ Tạo lại CSDL từ đầu: `npm run seed:reset` (trong thư mục backend).
 
 Tài khoản demo đuôi `@tstamp.test` không có hộp thư thật nên email của chúng vẫn chỉ in ra terminal. Muốn nhận email quên mật khẩu, hãy đăng ký một tài khoản bằng Gmail thật. **Không commit file `.env`.**
 
-## 6. Xử lý lỗi thường gặp
+## 6. Triển khai lên Internet (Railway)
+
+Bản cloud dùng `Dockerfile` ở thư mục gốc: **một dịch vụ** (backend Node phục vụ luôn giao diện React) + **MySQL** + **volume** lưu ảnh. File `railway.json` khai báo sẵn cách build và kiểm tra sức khỏe (`/api/health`).
+
+1. Railway → **New Project → Deploy from GitHub repo** → chọn repo này. Railway tự build bằng `Dockerfile`.
+2. Trong project: **+ Create → Database → MySQL**.
+3. Mở dịch vụ web → tab **Variables**, thêm:
+
+   | Biến | Giá trị |
+   |---|---|
+   | `MYSQL_URL` | `${{MySQL.MYSQL_URL}}` (tham chiếu tới dịch vụ MySQL) |
+   | `DB_NAME` | `tstamp` |
+   | `JWT_SECRET` | một chuỗi ngẫu nhiên dài |
+   | `DEMO_MODE` | `true` (bản demo công khai) |
+   | `RESET_HANG_DEM` | `true` (03:00 mỗi đêm nạp lại dữ liệu mẫu) |
+
+4. Dịch vụ web → chuột phải → **Attach Volume**, mount path `/data` (ảnh được lưu bền, không mất khi khởi động lại).
+5. Dịch vụ web → **Settings → Networking → Generate Domain**, cổng `4000`. Link dạng `https://<ten>.up.railway.app`.
+
+Lần chạy đầu backend tự tạo 23 bảng và nạp dữ liệu mẫu (khoảng 1–2 phút). Email của tài khoản demo xem tại `/hop-thu-demo`; muốn gửi email thật, thêm các biến `SMTP_*` như mục 5.
+
+## 7. Xử lý lỗi thường gặp
 
 | Hiện tượng | Cách xử lý |
 |---|---|

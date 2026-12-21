@@ -34,4 +34,10 @@ router.post('/dang-nhap-nhanh', asyncHandler(async (req, res) => {
   res.json(await dangNhapThanhCong(user));
 }));
 
+// Hộp thư demo: email hệ thống gửi tới tài khoản demo (@tstamp.test)
+router.get('/hop-thu', asyncHandler(async (_req, res) => {
+  const { docHopThuDemo } = await import('../services/mail.js');
+  res.json(docHopThuDemo());
+}));
+
 export default router;

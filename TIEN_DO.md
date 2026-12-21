@@ -86,6 +86,14 @@ Ghi chú: báo cáo dự kiến MinIO; bản demo dùng kho lưu trữ cục b�
 - Kiểm thử: `tests/dot5.test.mjs` 52 ca; toàn bộ `npm run test:api` **250/250 đạt**.
 - **Khác báo cáo:** báo cáo xuất CSV (mở bằng Excel), chưa xuất PDF; Zalo/SMS là giả lập.
 
+## Bổ sung – Triển khai cloud (Railway) (22/12/2026)
+- `Dockerfile` gốc: image một dịch vụ (backend phục vụ luôn giao diện), `railway.json` (healthcheck `/api/health`).
+- Đọc `MYSQL_URL`, `RAILWAY_PUBLIC_DOMAIN` (đường dẫn trong email), `RAILWAY_VOLUME_MOUNT_PATH` (kho ảnh).
+- Trang **Hộp thư demo** `/hop-thu-demo`: email gửi tới tài khoản `@tstamp.test` (không lộ email người dùng thật); lối vào trong nút ⇆ Vai trò.
+- `RESET_HANG_DEM=true`: 03:00 mỗi đêm xóa dữ liệu và nạp lại dữ liệu mẫu.
+- Dockerfile tự kiểm tra và cài bù gói native của sharp (npm có lúc bỏ sót trên Alpine).
+- Đã giả lập môi trường Railway bằng Docker trên máy: 250/250 ca kiểm thử đạt.
+
 ## Việc còn lại trước khi nộp
 - ✅ Đã chạy thử `docker compose up -d --build` với Docker Desktop (22/12/2026): 4 container chạy, CSDL + dữ liệu mẫu tự tạo, email đến Mailpit, toàn bộ 250/250 ca kiểm thử đạt trên bản Docker. Đã bổ sung font cho image backend (trước đó chữ watermark hiện thành ô vuông).
 - Nên nhờ một máy khác (chưa từng chạy dự án) clone từ GitHub và chạy thử lần cuối.

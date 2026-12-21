@@ -1,5 +1,6 @@
 import { kiemTraSmtp } from './services/mail.js';
 import express from 'express';
+import path from 'node:path';
 import cors from 'cors';
 import { config } from './config.js';
 import { initDb } from './db.js';
@@ -50,6 +51,12 @@ app.use('/api/hoan-tat', hoanTatRoutes);
 app.use('/api/bao-cao', baoCaoRoutes);
 
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Không tìm thấy API')));
+
+// Bản một dịch vụ (cloud): backend phục vụ luôn giao diện React đã build; mọi đường dẫn khác trả index.html
+if (config.publicDir) {
+  app.use(express.static(config.publicDir, { index: false, maxAge: '1h' }));
+  app.get(/^(?!\/api).*/, (_req, res) => res.sendFile(path.join(config.publicDir, 'index.html')));
+}
 
 // Xử lý lỗi tập trung: lỗi nghiệp vụ trả thông báo, lỗi khác ghi log và trả 500
 app.use((err, _req, res, _next) => {

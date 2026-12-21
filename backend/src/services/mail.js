@@ -27,10 +27,24 @@ export async function kiemTraSmtp() {
   }
 }
 
+// Hộp thư demo: giữ 50 email gần nhất trong bộ nhớ để xem tại trang /hop-thu-demo (chỉ khi DEMO_MODE)
+const hopThu = [];
+let idThu = 0;
+export function docHopThuDemo() {
+  // Chỉ lộ email gửi tới tài khoản demo đuôi .test, không lộ email của người dùng thật
+  return hopThu.filter((m) => /\.test$/i.test(m.to));
+}
+function luuHopThu(to, subject, html) {
+  if (!config.demoMode) return;
+  hopThu.unshift({ id: ++idThu, to: String(to).trim(), subject, html, thoiGian: new Date().toISOString() });
+  hopThu.length = Math.min(hopThu.length, 50);
+}
+
 const inRaConsole = (to, subject, html) =>
   console.log(`[mail] (không gửi) Tới ${to}: ${subject}\n${html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim()}`);
 
 export async function sendMail({ to, subject, html }) {
+  luuHopThu(to, subject, html);
   if (!transporter || (guiThat && /\.test$/i.test(String(to).trim()))) { inRaConsole(to, subject, html); return; }
   try {
     await transporter.sendMail({ from: config.smtp.from, to, subject, html });
