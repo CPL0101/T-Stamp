@@ -9,7 +9,7 @@ import { config } from '../config.js';
 import { authenticate, allow } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils.js';
 import { guiThongBao, kiemTraQuyenXemDon } from '../services/donHang.js';
-import { pad, toSql, addMin, conCongSuat, timTrung, khoaLich, kiemTraKhungGio } from '../services/lich.js';
+import { pad, toSql, addMin, conCongSuat, timTrung, khoaLich, kiemTraKhungGio, gioDong } from '../services/lich.js';
 
 const router = express.Router();
 router.use(authenticate, allow('Sale'));
@@ -51,7 +51,7 @@ const duocBoQua24h = (req) => req.user.vaiTro === 'QuanLy' && (req.body?.thoiTie
 
 async function khungTrongTrongNgay(conn, b, ngay, dsNhanVien, boQua24h) {
   const kq = [];
-  for (let phut = config.gioMoCua * 60; phut + b.ThoiLuong <= config.gioDongCua * 60; phut += 30) {
+  for (let phut = config.gioMoCua * 60; phut + b.ThoiLuong <= gioDong(!!b.DiaDiem) * 60; phut += 30) {
     const gio = `${pad(Math.floor(phut / 60))}:${pad(phut % 60)}`;
     const batDau = new Date(`${ngay}T${gio}:00`);
     const cu = new Date(b.BatDau).getTime() === batDau.getTime();
@@ -93,7 +93,7 @@ router.post('/buoi/:id', asyncHandler(async (req, res) => {
       throw new HttpError(409, 'Chỉ đổi lịch khi còn ít nhất 24 giờ trước giờ chụp cũ. Trường hợp thời tiết xấu, Quản lý studio được đổi gấp.');
     }
     if (thoiTiet && batDau.getTime() < Date.now() + 60 * 60000) throw new HttpError(400, 'Giờ mới phải sau hiện tại ít nhất 1 giờ');
-    const ketThuc = kiemTraKhungGio(batDau, b.ThoiLuong, { boQua24h: thoiTiet });
+    const ketThuc = kiemTraKhungGio(batDau, b.ThoiLuong, { boQua24h: thoiTiet, ngoaiCanh: !!b.DiaDiem });
     if (batDau.getTime() === new Date(b.BatDau).getTime()) throw new HttpError(400, 'Giờ mới trùng với giờ hiện tại của buổi chụp');
 
     const dsNV = await phanCong(conn, b.IDBuoiChup);

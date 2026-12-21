@@ -35,7 +35,7 @@ function ChonBuoi({ i, goi, value, onChange }) {
       {err && <div className="alert error">{err}</div>}
       {value.ngay && (
         <>
-          <div className="label-row">Giờ bắt đầu <span className="muted">(mỗi buổi {goi.ThoiLuongPhut / 60} giờ · giờ hoạt động 08:00–21:00)</span></div>
+          <div className="label-row">Giờ bắt đầu <span className="muted">(mỗi buổi {goi.ThoiLuongPhut / 60} giờ · {value.ngoaiCanh ? 'ngoại cảnh 08:00–23:00, có khung buổi tối' : 'studio 08:00–21:00 · muốn chụp tối hãy chọn ngoại cảnh'})</span></div>
           {!slots ? <p className="muted">Đang kiểm tra lịch trống…</p> : (
             <div className="slots">
               {slots.map((s) => (

@@ -2,6 +2,7 @@
 // Chặn lưu nếu một nhân viên hoặc một phòng bị phân cho hai buổi có thời gian chiếm dụng giao nhau.
 import { Router } from 'express';
 import { pool, withTransaction } from '../db.js';
+import { config } from '../config.js';
 import { authenticate, allow } from '../middleware/auth.js';
 import { HttpError, asyncHandler } from '../utils.js';
 import { doiTrangThai, guiThongBao } from '../services/donHang.js';
@@ -55,6 +56,11 @@ router.put('/buoi/:id', asyncHandler(async (req, res) => {
     if (!buoi) throw new HttpError(404, 'Không tìm thấy buổi chụp');
     if (!['DaCoc', 'DaXepLich'].includes(buoi.TrangThaiDon)) throw new HttpError(409, 'Chỉ xếp lịch cho đơn đã đặt cọc và chưa chụp');
     if (!['ChoXepLich', 'DaXepLich'].includes(buoi.TrangThai)) throw new HttpError(409, 'Buổi chụp đã bắt đầu hoặc đã kết thúc');
+    // Buổi tối (kết thúc sau giờ đóng cửa studio) chỉ chụp ngoại cảnh
+    const ketThucBuoi = new Date(buoi.KetThuc);
+    if (!ngoaiCanh && ketThucBuoi.getHours() * 60 + ketThucBuoi.getMinutes() > config.gioDongCua * 60) {
+      throw new HttpError(400, `Buổi chụp kết thúc sau ${config.gioDongCua}:00 nên chỉ chụp ngoại cảnh được, không xếp phòng studio`);
+    }
     if (idPhong) {
       const [[p]] = await conn.query(`SELECT TrangThai FROM PhongChup WHERE IDPhong = ?`, [idPhong]);
       if (!p || p.TrangThai !== 'HoatDong') throw new HttpError(400, 'Phòng chụp đang bảo trì hoặc không tồn tại');

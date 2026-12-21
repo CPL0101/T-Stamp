@@ -39,7 +39,8 @@ export const config = {
     hanTaiLenPhut: 15,
     dungLuongToiDaMB: 30,
   },
-  // Giờ hoạt động studio (dùng ở các đợt sau)
+  // Giờ hoạt động: studio 08:00–21:00; buổi chụp ngoại cảnh được kéo dài đến 23:00 (concept buổi tối)
   gioMoCua: 8,
   gioDongCua: 21,
+  gioDongCuaNgoaiCanh: 23,
 };

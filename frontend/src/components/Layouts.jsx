@@ -77,7 +77,7 @@ export function CustomerLayout() {
       <main className="site-main"><Outlet /></main>
       <footer className="site-footer">
         <Logo light />
-        <p>Studio chụp ảnh cưới, kỷ yếu · 08:00–21:00 hằng ngày</p>
+        <p>Studio chụp ảnh cưới, kỷ yếu · Studio 08:00–21:00 · Ngoại cảnh đến 23:00</p>
         <p className="muted">Đồ án môn Nhập môn Công nghệ phần mềm – Nhóm 6 – PTIT HCM</p>
       </footer>
       <DemoSwitcher />

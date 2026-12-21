@@ -6,7 +6,7 @@ import { config } from '../config.js';
 import { authenticate, allow } from '../middleware/auth.js';
 import { HttpError, asyncHandler } from '../utils.js';
 import { chiTietDon, kiemTraQuyenXemDon, taoMaDonHang, guiThongBao, tienCoc } from '../services/donHang.js';
-import { kiemTraKhungGio, conCongSuat, khoaLich, toSql, pad } from '../services/lich.js';
+import { kiemTraKhungGio, conCongSuat, khoaLich, toSql, pad, gioDong } from '../services/lich.js';
 
 const router = Router();
 router.use(authenticate);
@@ -21,7 +21,7 @@ router.get('/lich-trong', asyncHandler(async (req, res) => {
   const [[goi]] = await pool.query(`SELECT * FROM GoiDichVu WHERE IDGoi = ?`, [idGoi]);
   if (!goi) throw new HttpError(404, 'Không tìm thấy gói');
   const slots = [];
-  for (let phut = config.gioMoCua * 60; phut + goi.ThoiLuongPhut <= config.gioDongCua * 60; phut += 30) {
+  for (let phut = config.gioMoCua * 60; phut + goi.ThoiLuongPhut <= gioDong(!trongStudio) * 60; phut += 30) {
     const batDau = new Date(`${ngay}T${pad(Math.floor(phut / 60))}:${pad(phut % 60)}:00`);
     const gio = `${pad(Math.floor(phut / 60))}:${pad(phut % 60)}`;
     if (batDau.getTime() < Date.now() + 24 * 3600000) { slots.push({ gio, trong: false, lyDo: 'Phải đặt trước ít nhất 24 giờ' }); continue; }
@@ -48,7 +48,7 @@ router.post('/', allow('KhachHang', 'Sale'), asyncHandler(async (req, res) => {
   // Kiểm tra từng buổi: giờ hoạt động, ≥ 24 giờ, không trùng nhau trong cùng đơn
   const dsBuoi = buoi.map((x, i) => {
     const batDau = new Date(x.batDau);
-    const ketThuc = kiemTraKhungGio(batDau, goi.ThoiLuongPhut);
+    const ketThuc = kiemTraKhungGio(batDau, goi.ThoiLuongPhut, { ngoaiCanh: !!x.ngoaiCanh });
     const diaDiem = x.ngoaiCanh ? String(x.diaDiem || '').trim() : null;
     if (x.ngoaiCanh && !diaDiem) throw new HttpError(400, `Buổi ${i + 1}: vui lòng nhập địa điểm chụp ngoại cảnh`);
     return { batDau, ketThuc, diaDiem };

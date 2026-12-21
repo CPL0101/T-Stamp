@@ -53,6 +53,12 @@ Ghi chú: báo cáo dự kiến MinIO; bản demo dùng kho lưu trữ cục b�
 - [x] Kiểm thử: `tests/xl13.test.mjs` 18 ca (tổng 143 ca qua `npm run test:api`)
 - Ghi chú: bảng trạng thái của báo cáo không có chuyển "Đã xếp lịch → Đã cọc", nên khi buổi về "Chờ xếp lịch" đơn vẫn giữ "Đã xếp lịch" cho đến khi Quản lý xếp lại
 
+## Bổ sung – Giờ chụp buổi tối cho ngoại cảnh ✅ (21/12/2026)
+- [x] Studio giữ 08:00–21:00; buổi chụp ngoại cảnh được kéo dài đến 23:00 (concept phố đêm, đèn đường)
+- [x] Áp dụng ở đặt lịch (khách, Sale tạo hộ), đổi lịch (XL13) và điều phối: buổi kết thúc sau 21:00 không xếp được vào phòng studio
+- [x] Kiểm thử thêm 8 ca trong `tests/xl13.test.mjs` (tổng 151 ca)
+- Ghi chú cho báo cáo: Bảng 2.15 mục 4 (giờ hoạt động 08:00–21:00) cần bổ sung "ngoại cảnh đến 23:00"
+
 ## Đợt 4 – Album, ghim nhận xét, duyệt
 - Phân công hậu kỳ + Deadline
 - XL17 Tải bản nháp (v1, v2…), checklist ghim

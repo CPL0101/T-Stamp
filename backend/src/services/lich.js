@@ -12,17 +12,22 @@ export const addMin = (d, m) => new Date(d.getTime() + m * 60000);
 const DANG_CHIEM = `b.TrangThai <> 'Huy' AND d.TrangThai <> 'DaHuy'
   AND (d.TrangThai <> 'ChoCoc' OR d.HanGiuCho > NOW())`;
 
-// Quy định chọn lịch (Bảng 2.15 mục 4): bắt đầu sau hiện tại ≥ 24 giờ, nằm trong 08:00–21:00
-export function kiemTraKhungGio(batDau, thoiLuongPhut, { boQua24h = false } = {}) {
+// Giờ kết thúc muộn nhất: studio 21:00, ngoại cảnh 23:00 (concept buổi tối)
+export const gioDong = (ngoaiCanh) => (ngoaiCanh ? config.gioDongCuaNgoaiCanh : config.gioDongCua);
+
+// Quy định chọn lịch (Bảng 2.15 mục 4): bắt đầu sau hiện tại ≥ 24 giờ, nằm trong giờ hoạt động
+export function kiemTraKhungGio(batDau, thoiLuongPhut, { boQua24h = false, ngoaiCanh = false } = {}) {
   if (Number.isNaN(batDau.getTime())) throw new HttpError(400, 'Thời gian không hợp lệ');
   const ketThuc = addMin(batDau, thoiLuongPhut);
   if (!boQua24h && batDau.getTime() < Date.now() + 24 * 3600000) {
     throw new HttpError(400, 'Buổi chụp phải bắt đầu sau thời điểm hiện tại ít nhất 24 giờ');
   }
   const moCua = new Date(batDau); moCua.setHours(config.gioMoCua, 0, 0, 0);
-  const dongCua = new Date(batDau); dongCua.setHours(config.gioDongCua, 0, 0, 0);
+  const dongCua = new Date(batDau); dongCua.setHours(gioDong(ngoaiCanh), 0, 0, 0);
   if (batDau < moCua || ketThuc > dongCua) {
-    throw new HttpError(400, `Buổi chụp phải nằm trong giờ hoạt động ${pad(config.gioMoCua)}:00–${config.gioDongCua}:00`);
+    throw new HttpError(400, ngoaiCanh
+      ? `Buổi chụp ngoại cảnh phải nằm trong ${pad(config.gioMoCua)}:00–${config.gioDongCuaNgoaiCanh}:00`
+      : `Buổi chụp trong studio phải nằm trong ${pad(config.gioMoCua)}:00–${config.gioDongCua}:00. Chụp buổi tối (đến ${config.gioDongCuaNgoaiCanh}:00) chỉ áp dụng cho ngoại cảnh`);
   }
   return ketThuc;
 }

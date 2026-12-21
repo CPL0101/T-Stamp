@@ -62,6 +62,28 @@ r = await call('POST', `/doi-lich/buoi/${b1.IDBuoiChup}`, { batDau: `${ngay(4)}T
 const b7 = await buoiCua('00007');
 r = await call('POST', `/doi-lich/buoi/${b7.IDBuoiChup}`, { batDau: `${ngay(5)}T10:00`, lyDo: 'x' }, tQL); check('shot order cannot be rescheduled', r.s === 409, r);
 
+// Giờ chụp buổi tối: ngoại cảnh đến 23:00, studio đến 21:00
+const [[goi4h]] = await db.query(`SELECT IDGoi, ThoiLuongPhut FROM GoiDichVu WHERE SoBuoiChup = 1 AND TrangThai = 'HoatDong' AND ThoiLuongPhut = 240 LIMIT 1`);
+r = await call('GET', `/don-hang/lich-trong?ngay=${ngay(9)}&idGoi=${goi4h.IDGoi}&ngoaiCanh=1`, null, tKH);
+check('outdoor booking offers evening slots up to 19:00 (ends 23:00)', r.d.slots.at(-1).gio === '19:00' && r.d.slots.some((x) => x.gio === '18:00'), r.d.slots.at(-1));
+r = await call('GET', `/don-hang/lich-trong?ngay=${ngay(9)}&idGoi=${goi4h.IDGoi}&ngoaiCanh=0`, null, tKH);
+check('studio booking still ends at 21:00 (last start 17:00)', r.d.slots.at(-1).gio === '17:00', r.d.slots.at(-1));
+r = await call('POST', '/don-hang', { idGoi: goi4h.IDGoi, buoi: [{ batDau: `${ngay(9)}T19:00`, ngoaiCanh: false }] }, tKH);
+check('studio evening booking rejected', r.s === 400 && /ngoại cảnh/.test(r.d.message), r);
+r = await call('POST', '/don-hang', { idGoi: goi4h.IDGoi, buoi: [{ batDau: `${ngay(9)}T19:00`, ngoaiCanh: true, diaDiem: 'Phố đi bộ Nguyễn Huệ' }] }, tKH);
+check('outdoor evening booking accepted', r.s === 201 || r.s === 200, r);
+
+// Đổi lịch buổi ngoại cảnh sang buổi tối; xếp lại vào phòng studio bị chặn
+await db.query(`UPDATE BuoiChup SET DiaDiem = 'Công viên Tao Đàn', IDPhong = NULL WHERE IDBuoiChup = ?`, [b3.IDBuoiChup]);
+r = await call('GET', `/doi-lich/buoi/${b3.IDBuoiChup}/khung-gio?ngay=${ngay(10)}`, null, tSale);
+check('outdoor reschedule shows evening slots (90-min package: last start 21:30)', r.d.slots.at(-1).gio === '21:30' && r.d.slots.some((x) => x.gio === '20:00' && x.trong), r.d.slots.slice(-3));
+r = await call('POST', `/doi-lich/buoi/${b3.IDBuoiChup}`, { batDau: `${ngay(10)}T20:00`, lyDo: 'Concept phố đêm' }, tSale);
+check('outdoor evening reschedule ok', r.s === 200, r);
+r = await call('PUT', `/dieu-phoi/buoi/${b3.IDBuoiChup}`, { idThoChinh: na2.IDNhanVien, idThoPhu: [], ngoaiCanh: false, idPhong: b1.IDPhong }, tQL);
+check('session ending 21:30 cannot be moved into studio', r.s === 400 && /ngoại cảnh/.test(r.d.message), r);
+r = await call('PUT', `/dieu-phoi/buoi/${b3.IDBuoiChup}`, { idThoChinh: na2.IDNhanVien, idThoPhu: [], ngoaiCanh: true, diaDiem: 'Công viên Tao Đàn', phutDiChuyen: 30 }, tQL);
+check('evening outdoor dispatch ok', r.s === 200, r);
+
 await db.end();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
