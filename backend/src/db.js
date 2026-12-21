@@ -60,7 +60,11 @@ export async function initDb() {
     dateStrings: false,
     decimalNumbers: true,
   });
-  await pool.query(`SET time_zone = '+07:00'`);
+  // Đặt múi giờ Việt Nam cho MỌI kết nối trong pool (NOW(), CURRENT_TIMESTAMP…).
+  // MySQL trên cloud (Railway…) thường chạy giờ UTC; nếu chỉ đặt cho một kết nối,
+  // các kết nối khác sẽ ghi giờ lệch 7 tiếng (đơn vừa tạo đã bị coi là quá hạn giữ chỗ).
+  pool.pool.on('connection', (conn) => conn.query(`SET time_zone = '+07:00'`));
+  await pool.query('SELECT 1');
   return { created };
 }
 

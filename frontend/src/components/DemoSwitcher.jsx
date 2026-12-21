@@ -5,7 +5,7 @@ import { useAuth, TEN_VAI_TRO } from '../auth.jsx';
 
 // Nút "Đổi vai trò nhanh" – chỉ hiện khi backend bật DEMO_MODE (phục vụ buổi bảo vệ)
 export default function DemoSwitcher() {
-  const { user, loginDemo } = useAuth();
+  const { user, loginDemo, logout } = useAuth();
   const navigate = useNavigate();
   const [ds, setDs] = useState(null);
   const [open, setOpen] = useState(false);
@@ -26,6 +26,16 @@ export default function DemoSwitcher() {
     } catch (e) { setErr(e.message); }
   };
 
+  const napLai = async () => {
+    if (!window.confirm('Nạp lại dữ liệu mẫu? Mọi đơn, tài khoản tự tạo và ảnh tải lên sẽ bị xóa.')) return;
+    setErr('');
+    try {
+      await api('/demo/nap-lai-du-lieu', { method: 'POST' });
+      logout();
+      window.location.href = '/dang-nhap';
+    } catch (e) { setErr(e.message); }
+  };
+
   return (
     <div className={`demo-switch ${open ? 'open' : ''}`}>
       {open && (
@@ -38,6 +48,9 @@ export default function DemoSwitcher() {
             </button>
           ))}
           <a className="demo-inbox" href="/hop-thu-demo" target="_blank" rel="noreferrer">📬 Hộp thư demo (email của tài khoản demo)</a>
+          {user?.vaiTro === 'QuanLy' && (
+            <button className="demo-inbox demo-reset" onClick={napLai}>↺ Nạp lại dữ liệu mẫu</button>
+          )}
           {err && <div className="alert error">{err}</div>}
         </div>
       )}

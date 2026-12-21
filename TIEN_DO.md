@@ -95,6 +95,9 @@ Ghi chú: báo cáo dự kiến MinIO; bản demo dùng kho lưu trữ cục b�
 - Đã giả lập môi trường Railway bằng Docker trên máy: 250/250 ca kiểm thử đạt.
 - **Đã triển khai thật:** https://t-stamp-production.up.railway.app (cần biến `PORT=4000` khớp cổng của domain). Đã kiểm tra đăng nhập, đơn hàng, báo cáo, tải ảnh, hộp thư demo.
 
+- **Sửa lỗi múi giờ (22/12/2026):** MySQL trên Railway chạy giờ UTC; trước đây chỉ một kết nối trong pool được đặt `+07:00`, các kết nối khác ghi giờ lệch 7 tiếng nên đơn vừa tạo đã "quá hạn giữ chỗ". Nay đặt múi giờ cho mọi kết nối; đã kiểm thử 250/250 trên MySQL chạy giờ UTC.
+- Nút **↺ Nạp lại dữ liệu mẫu** cho Quản lý trong bảng ⇆ Vai trò (chỉ chế độ demo).
+
 ## Việc còn lại trước khi nộp
 - ✅ Đã chạy thử `docker compose up -d --build` với Docker Desktop (22/12/2026): 4 container chạy, CSDL + dữ liệu mẫu tự tạo, email đến Mailpit, toàn bộ 250/250 ca kiểm thử đạt trên bản Docker. Đã bổ sung font cho image backend (trước đó chữ watermark hiện thành ô vuông).
 - Nên nhờ một máy khác (chưa từng chạy dự án) clone từ GitHub và chạy thử lần cuối.

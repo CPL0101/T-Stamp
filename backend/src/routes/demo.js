@@ -6,6 +6,7 @@ import { pool } from '../db.js';
 import { config } from '../config.js';
 import { HttpError, asyncHandler } from '../utils.js';
 import { dangNhapThanhCong } from './auth.js';
+import { authenticate, allow } from '../middleware/auth.js';
 
 const router = Router();
 
@@ -38,6 +39,13 @@ router.post('/dang-nhap-nhanh', asyncHandler(async (req, res) => {
 router.get('/hop-thu', asyncHandler(async (_req, res) => {
   const { docHopThuDemo } = await import('../services/mail.js');
   res.json(docHopThuDemo());
+}));
+
+// Quản lý nạp lại dữ liệu mẫu ngay (không cần đợi 03:00): xóa mọi đơn, tài khoản tự tạo và ảnh
+router.post('/nap-lai-du-lieu', authenticate, allow('QuanLy'), asyncHandler(async (_req, res) => {
+  const { datLaiDuLieuDemo } = await import('../services/resetDemo.js');
+  await datLaiDuLieuDemo();
+  res.json({ message: 'Đã nạp lại dữ liệu mẫu. Vui lòng đăng nhập lại.' });
 }));
 
 export default router;

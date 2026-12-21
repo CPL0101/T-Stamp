@@ -553,3 +553,5 @@ table.clickable tbody tr:hover td { background: var(--cream); }
 .inbox-view { width: 100%; min-height: 70vh; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
 .demo-inbox { display: block; margin-top: 8px; padding: 8px 10px; font-size: 13px; border-top: 1px solid var(--line); }
 @media (max-width: 760px) { .inbox { grid-template-columns: 1fr; } .inbox-view { min-height: 60vh; } }
+
+.demo-reset { width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); color: var(--danger, #b3261e); cursor: pointer; }
