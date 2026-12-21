@@ -1,0 +1,24 @@
+{
+  "name": "tstamp-backend",
+  "version": "1.0.0",
+  "description": "T-Stamp Studio - API backend (Node.js + Express + MySQL)",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --env-file=.env --watch src/index.js",
+    "seed:reset": "node --env-file=.env src/scripts/reset.js",
+    "test:api": "node tests/api.test.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "mysql2": "^3.11.5",
+    "nodemailer": "^6.9.16"
+  }
+}

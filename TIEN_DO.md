@@ -1,0 +1,46 @@
+# Tiến độ xây dựng – bản demo trọn luồng
+
+File này ghi lại đã làm gì và việc tiếp theo, để bất kỳ phiên làm việc nào cũng tiếp tục được.
+
+## Đợt 1 – Nền tảng ✅ (đã chạy thử với MySQL 8.4 cài trên máy – 21/12/2026)
+- [x] Cấu trúc thư mục nộp bài (`01_BaoCao`, `02_SourceCode`, `03_Demo`, `HUONG_DAN_CHAY.md`)
+- [x] `database/schema.sql`: 23 bảng đúng mục III.4 báo cáo + VIEW `V_TaiChinhDonHang`, `V_CongNoDonHang`
+  - Cột bổ sung so với báo cáo: `GoiDichVu.MoTa`, `PhuPhi.LyDoTuChoi`, `GhimNhanXet.NgayTao`, `ThongBao.TieuDe/NoiDung/DaDoc`
+- [x] Backend tự tạo CSDL khi khởi động lần đầu và nạp dữ liệu mẫu (`seed.js`)
+- [x] XL01 Đăng nhập: bcrypt, sai 5 lần khóa 15 phút, quên mật khẩu (link 15 phút, dùng một lần)
+- [x] XL23 Đăng ký khách hàng: kiểm tra định dạng, đồng ý NĐ 13/2023, OTP liên kết hồ sơ do Sale tạo hộ
+- [x] XL23 Quản lý tài khoản nhân viên: cấp tài khoản + email kích hoạt 24h, đổi vai trò (hiệu lực lần đăng nhập sau), vô hiệu hóa (chặn khi còn việc), kích hoạt lại
+- [x] Phân quyền 5 vai trò ở backend (`allow()`, Quản lý kế thừa Sale) và giao diện (`RequireRole`)
+- [x] Giao diện: trang chủ + bảng giá gói, đăng nhập/đăng ký/quên/đặt mật khẩu, layout khách hàng, layout quản trị có menu theo vai trò, trang Tài khoản & phân quyền
+- [x] Nút "Đổi vai trò nhanh" (chỉ khi DEMO_MODE=true)
+- [x] Docker Compose: mysql, mailpit, backend, frontend (nginx); README
+- [x] Chạy thử với MySQL 8.4.13 trên máy: tự tạo 23 bảng + dữ liệu mẫu; `npm run test:api` 36/36 đạt; kiểm tra giao diện đăng nhập, menu theo vai trò, chặn truy cập trái quyền
+- [ ] Chạy thử bằng Docker Compose (cần cài Docker Desktop) – làm trước khi nộp
+
+## Đợt 2 – Đặt lịch, thanh toán cọc, xếp lịch
+- XL24 Quản lý gói và dịch vụ phụ trợ (thêm, sửa, ẩn)
+- XL06 Đặt lịch + giữ chỗ 30 phút (kiểm tra giờ mở cửa, ≥ 24h, trùng phòng/thợ trong transaction); Sale tạo đơn hộ, quản lý hồ sơ khách
+- XL09 Cron hủy giữ chỗ quá hạn
+- XL07/XL08 Thanh toán cọc: cổng giả lập + IPN (chữ ký HMAC, chống trùng MaGiaoDichCong); thu tại quầy, phiếu thu
+- XL12 Điều phối lịch chụp (thợ chính, phòng, thời gian di chuyển)
+- XL02/XL03 Đơn của tôi + timeline tiến độ (LichSuTrangThai), danh sách & chi tiết đơn cho Sale
+- Seed: đơn hàng ở các trạng thái Chờ cọc → Đã xếp lịch
+
+## Đợt 3 – Chụp ảnh, tải ảnh, chọn ảnh
+- MinIO trong docker-compose, presigned URL
+- XL14 Lịch chụp của tôi, cập nhật trạng thái buổi chụp; XL25 đề xuất phụ phí + Quản lý duyệt
+- XL15 Tải ảnh JPEG, tự tạo preview có watermark (sharp)
+- XL16 Chọn ảnh online, hạn mức, chốt danh sách, mở lại phiên
+- Seed: ảnh mẫu
+
+## Đợt 4 – Album, ghim nhận xét, duyệt
+- Phân công hậu kỳ + Deadline
+- XL17 Tải bản nháp (v1, v2…), checklist ghim
+- XL18 Xem album lật trang 2D, ghim nhận xét theo tọa độ 0–1, duyệt từng album, hết lượt sửa
+
+## Đợt 5 – Hoàn tất
+- Thanh toán phần còn lại, XL19 xuất file in (chặn khi còn nợ), XL20 bàn giao + điểm tích lũy, đánh giá
+- XL26 Tải ảnh thành phẩm (link 24h)
+- XL21/XL05 Chăm sóc khách hàng (cron nhắc lịch, nhắc hạn – mỗi mốc một lần)
+- XL22 Báo cáo (dòng tiền, doanh thu, tỷ lệ chốt, hiệu suất hậu kỳ) + xuất Excel/PDF; bảng điều khiển
+- Seed đơn ở mọi trạng thái; ảnh chụp màn hình vào `03_Demo/screenshots`; đóng gói file zip nộp bài

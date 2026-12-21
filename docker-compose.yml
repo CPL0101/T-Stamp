@@ -1,0 +1,61 @@
+# T-Stamp Studio – chạy toàn bộ hệ thống bằng một lệnh:
+#   docker compose up -d --build
+# Sau đó mở http://localhost:3000
+name: tstamp-studio
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-tstamp_root_2026}
+      TZ: Asia/Ho_Chi_Minh
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci", "--default-time-zone=+07:00"]
+    ports:
+      - "3307:3306"   # mở cho MySQL Workbench nếu muốn xem dữ liệu (host: localhost, port: 3307)
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-tstamp_root_2026}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  # Hộp thư giả lập: mọi email hệ thống gửi đi được giữ lại ở đây, xem tại http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.21
+    restart: unless-stopped
+    ports:
+      - "8025:8025"
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-tstamp_root_2026}
+      DB_NAME: tstamp
+      JWT_SECRET: ${JWT_SECRET:-tstamp-demo-secret-doi-khi-trien-khai}
+      APP_URL: http://localhost:3000
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      DEMO_MODE: ${DEMO_MODE:-true}
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+volumes:
+  mysql_data:
