@@ -16,9 +16,11 @@ Giảng viên hướng dẫn: Nguyễn Thị Bích Nguyên
 **Yêu cầu:** cài [Docker Desktop](https://www.docker.com/products/docker-desktop/) và mở Docker Desktop lên.
 
 ```bash
-cd 02_SourceCode
+git clone https://github.com/CPL0101/T-Stamp.git
+cd T-Stamp
 docker compose up -d --build
 ```
+(Nếu dùng thư mục nộp bài dạng zip thì thay hai dòng đầu bằng `cd 02_SourceCode`.)
 
 Lần đầu mất khoảng 3–5 phút (tải image, build, tạo CSDL và nạp dữ liệu mẫu). Sau đó mở:
 
