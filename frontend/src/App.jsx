@@ -4,14 +4,25 @@ import { CustomerLayout, StaffLayout, RequireRole } from './components/Layouts.j
 import { LoginPage, RegisterPage, ForgotPasswordPage, SetPasswordPage } from './pages/AuthPages.jsx';
 import HomePage from './pages/HomePage.jsx';
 import AccountsPage from './pages/AccountsPage.jsx';
+import BookingPage from './pages/BookingPage.jsx';
+import { OrderList, OrderDetail, GatewayPage, ReceiptPage } from './pages/OrderPages.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
+import CustomersPage from './pages/CustomersPage.jsx';
+import PackagesPage from './pages/PackagesPage.jsx';
+import DispatchPage from './pages/DispatchPage.jsx';
 import Placeholder from './pages/Placeholder.jsx';
-import { MENU_NHAN_VIEN, MENU_KHACH } from './menu.js';
+import { MENU_NHAN_VIEN } from './menu.js';
 
 const NHAN_VIEN = ['QuanLy', 'Sale', 'NhiepAnh', 'HauKy'];
+const MOI_NGUOI = ['KhachHang', ...NHAN_VIEN];
 
-// Các màn hình đã hoàn thành; còn lại hiển thị Placeholder theo đợt
+// Các màn hình quản trị đã hoàn thành; còn lại hiển thị Placeholder theo đợt
 const DA_XONG = {
   '/quan-tri/tai-khoan': <AccountsPage />,
+  '/quan-tri/don-hang': <OrderList staff />,
+  '/quan-tri/khach-hang': <CustomersPage />,
+  '/quan-tri/goi-dich-vu': <PackagesPage />,
+  '/quan-tri/dieu-phoi': <DispatchPage />,
 };
 
 function GuestOnly({ children }) {
@@ -27,6 +38,8 @@ function StaffIndex() {
   return <Navigate to={user.trangChu} replace />;
 }
 
+const K = (el) => <RequireRole roles={['KhachHang']}>{el}</RequireRole>;
+
 export default function App() {
   const staffItems = MENU_NHAN_VIEN.flatMap((g) => g.items).filter((i) => i.path !== '/quan-tri');
   return (
@@ -35,18 +48,22 @@ export default function App() {
       <Route path="/dang-ky" element={<GuestOnly><RegisterPage /></GuestOnly>} />
       <Route path="/quen-mat-khau" element={<ForgotPasswordPage />} />
       <Route path="/dat-mat-khau" element={<SetPasswordPage />} />
+      <Route path="/cong-thanh-toan" element={<GatewayPage />} />
+      <Route path="/phieu-thu/:id" element={<RequireRole roles={MOI_NGUOI}><ReceiptPage /></RequireRole>} />
 
       <Route element={<CustomerLayout />}>
         <Route index element={<HomePage />} />
-        {MENU_KHACH.filter((m) => m.path !== '/').map((m) => (
-          <Route key={m.path} path={m.path} element={
-            <RequireRole roles={['KhachHang']}><Placeholder title={m.label} dot={m.dot} /></RequireRole>
-          } />
-        ))}
+        <Route path="/dat-lich" element={K(<BookingPage />)} />
+        <Route path="/don-cua-toi" element={K(<OrderList />)} />
+        <Route path="/don-cua-toi/:id" element={K(<OrderDetail />)} />
+        <Route path="/tai-khoan" element={K(<ProfilePage />)} />
       </Route>
 
       <Route path="/quan-tri" element={<RequireRole roles={NHAN_VIEN}><StaffLayout /></RequireRole>}>
         <Route index element={<StaffIndex />} />
+        <Route path="don-hang/tao" element={<RequireRole roles={['Sale']}><BookingPage staff /></RequireRole>} />
+        <Route path="don-hang/:id" element={<RequireRole roles={['Sale']}><OrderDetail staff /></RequireRole>} />
+        <Route path="ho-so" element={<ProfilePage />} />
         {staffItems.map((i) => (
           <Route key={i.path} path={i.path.replace('/quan-tri/', '')} element={
             <RequireRole roles={i.roles}>{DA_XONG[i.path] || <Placeholder title={i.label} dot={i.dot} />}</RequireRole>

@@ -104,7 +104,8 @@ npm install
 npm run dev               # mở http://localhost:3000
 ```
 
-Kiểm thử API (khi backend đang chạy): `npm run test:api`.
+Kiểm thử API (khi backend đang chạy): `npm run test:api`. Nên chạy trên CSDL riêng để không làm bẩn dữ liệu demo:
+`DB_NAME=tstamp_test npm run seed:reset`, chạy backend thứ hai với `PORT=4001 DB_NAME=tstamp_test`, rồi `API=http://localhost:4001/api DB_NAME=tstamp_test npm run test:api`.
 Khi không cấu hình SMTP, nội dung email (đường dẫn kích hoạt, đặt lại mật khẩu) được in ra terminal của backend.
 Tạo lại CSDL từ đầu: `npm run seed:reset` (trong thư mục backend).
 

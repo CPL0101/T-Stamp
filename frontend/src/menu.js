@@ -37,6 +37,6 @@ export function menuCho(vaiTro) {
 
 export const MENU_KHACH = [
   { path: '/', label: 'Gói chụp', end: true },
-  { path: '/dat-lich', label: 'Đặt lịch', dot: 2 },
-  { path: '/don-cua-toi', label: 'Đơn của tôi', dot: 2 },
+  { path: '/dat-lich', label: 'Đặt lịch' },
+  { path: '/don-cua-toi', label: 'Đơn của tôi' },
 ];

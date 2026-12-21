@@ -1,5 +1,7 @@
 // Cấu hình đọc từ biến môi trường (.env hoặc docker-compose.yml)
 const env = process.env;
+// Múi giờ Việt Nam cho mọi phép tính ngày giờ (giờ hoạt động 08:00–21:00, hạn giữ chỗ…)
+process.env.TZ = env.TZ || 'Asia/Ho_Chi_Minh';
 
 export const config = {
   port: Number(env.PORT || 4000),
@@ -22,6 +24,8 @@ export const config = {
     port: Number(env.SMTP_PORT || 1025),
     from: env.SMTP_FROM || 'T-Stamp Studio <no-reply@tstamp.test>',
   },
+  // Khóa bí mật dùng chung giữa hệ thống và cổng thanh toán (ký/kiểm tra chữ ký IPN)
+  gatewaySecret: env.GATEWAY_SECRET || 'tstamp-cong-thanh-toan-gia-lap',
   // Chế độ demo: bật nút "Đổi vai trò nhanh" và trả mã OTP giả lập về giao diện
   demoMode: (env.DEMO_MODE || 'true') === 'true',
   // Giờ hoạt động studio (dùng ở các đợt sau)

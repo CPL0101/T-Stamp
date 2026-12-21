@@ -8,6 +8,13 @@ import authRoutes from './routes/auth.js';
 import nhanVienRoutes from './routes/nhanVien.js';
 import goiRoutes from './routes/goi.js';
 import demoRoutes from './routes/demo.js';
+import khachHangRoutes from './routes/khachHang.js';
+import donHangRoutes from './routes/donHang.js';
+import thanhToanRoutes from './routes/thanhToan.js';
+import congGiaLapRoutes from './routes/congGiaLap.js';
+import dieuPhoiRoutes from './routes/dieuPhoi.js';
+import thongBaoRoutes from './routes/thongBao.js';
+import { startCron } from './services/cron.js';
 
 const app = express();
 app.use(cors());
@@ -18,6 +25,12 @@ app.use('/api/auth', authRoutes);
 app.use('/api/nhan-vien', nhanVienRoutes);
 app.use('/api/goi', goiRoutes);
 app.use('/api/demo', demoRoutes);
+app.use('/api/khach-hang', khachHangRoutes);
+app.use('/api/don-hang', donHangRoutes);
+app.use('/api/thanh-toan', thanhToanRoutes);
+app.use('/api/cong-gia-lap', congGiaLapRoutes);
+app.use('/api/dieu-phoi', dieuPhoiRoutes);
+app.use('/api/thong-bao', thongBaoRoutes);
 
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Không tìm thấy API')));
 
@@ -33,6 +46,7 @@ app.use((err, _req, res, _next) => {
 
 const { created } = await initDb();
 await seedIfEmpty();
+startCron();
 app.listen(config.port, () => {
   console.log(`[api] T-Stamp Studio API chạy tại http://localhost:${config.port} ${created ? '(CSDL vừa được tạo mới)' : ''}`);
 });

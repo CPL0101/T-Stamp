@@ -1,0 +1,307 @@
+// IV.1.5 Theo dõi tiến độ đơn hàng (khách) · IV.2.2 Danh sách đơn hàng · IV.2.3 Chi tiết đơn, thu tiền tại quầy (Sale)
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { api, formatTien } from '../api.js';
+import { useAuth } from '../auth.jsx';
+import {
+  StatusBadge, Timeline, Countdown, Msg, BackLink, fmtNgayGio, fmtNgay, fmtGio,
+  TEN_TRANG_THAI, TEN_LOAI_TT, TEN_PHUONG_THUC,
+} from '../components/common.jsx';
+
+// ---------------------------------------------------------------- Danh sách
+export function OrderList({ staff = false }) {
+  const navigate = useNavigate();
+  const [ds, setDs] = useState(null);
+  const [trangThai, setTrangThai] = useState('');
+  const [q, setQ] = useState('');
+  const [err, setErr] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const p = new URLSearchParams();
+      if (trangThai) p.set('trangThai', trangThai);
+      if (q) p.set('q', q);
+      api(`/don-hang?${p}`).then(setDs).catch((e) => setErr(e.message));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [trangThai, q]);
+  const base = staff ? '/quan-tri/don-hang' : '/don-cua-toi';
+
+  return (
+    <div className="page">
+      <div className="page-head">
+        <div>
+          <h1>{staff ? 'Đơn hàng' : 'Đơn của tôi'}</h1>
+          <p className="muted">{staff ? 'Tra cứu đơn, thu tiền tại quầy, tạo đơn hộ khách.' : 'Theo dõi tiến độ và thanh toán các đơn chụp của bạn.'}</p>
+        </div>
+        <Link className="btn" to={staff ? '/quan-tri/don-hang/tao' : '/dat-lich'}>{staff ? '+ Tạo đơn hộ khách' : '+ Đặt lịch mới'}</Link>
+      </div>
+      {err && <div className="alert error">{err}</div>}
+      <div className="card">
+        {staff && (
+          <div className="toolbar">
+            <input className="search" placeholder="Mã đơn, tên khách, số điện thoại…" value={q} onChange={(e) => setQ(e.target.value)} />
+            <select value={trangThai} onChange={(e) => setTrangThai(e.target.value)}>
+              <option value="">Mọi trạng thái</option>
+              {Object.entries(TEN_TRANG_THAI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+            </select>
+          </div>
+        )}
+        {!ds ? <p className="muted">Đang tải…</p> : ds.length === 0 ? (
+          <div className="empty-inline">Chưa có đơn hàng nào. {!staff && <Link to="/dat-lich">Đặt lịch ngay →</Link>}</div>
+        ) : (
+          <div className="table-wrap">
+            <table className="table-nowrap clickable">
+              <thead><tr><th>Mã đơn</th>{staff && <th>Khách hàng</th>}<th>Gói</th><th>Ngày chụp</th><th>Trạng thái</th><th className="right">Tổng</th><th className="right">Còn lại</th></tr></thead>
+              <tbody>
+                {ds.map((d) => (
+                  <tr key={d.IDDonHang} onClick={() => navigate(`${base}/${d.IDDonHang}`)}>
+                    <td><Link to={`${base}/${d.IDDonHang}`} onClick={(e) => e.stopPropagation()}><b>{d.MaDonHang}</b></Link></td>
+                    {staff && <td>{d.TenKhachHang}<br /><span className="muted">{d.SoDienThoai}</span></td>}
+                    <td>{d.TenGoi}</td>
+                    <td>{d.NgayChup ? fmtNgayGio(d.NgayChup) : '—'}</td>
+                    <td><StatusBadge trangThai={d.TrangThai} /></td>
+                    <td className="right">{formatTien(d.TongGiaTri)}</td>
+                    <td className="right">{d.TrangThai === 'DaHuy' ? '—' : formatTien(d.TienConLai)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Chi tiết
+export function OrderDetail({ staff = false }) {
+  const { id } = useParams();
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const [don, setDon] = useState(null);
+  const [msg, setMsg] = useState(null);
+  const [thu, setThu] = useState({ soTien: '', phuongThuc: 'TienMat' });
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => api(`/don-hang/${id}`).then(setDon).catch((e) => setMsg({ text: e.message })), [id]);
+  useEffect(() => { load(); }, [load]);
+
+  if (!don) return <div className="page"><Msg msg={msg} />{!msg && <p className="muted">Đang tải…</p>}</div>;
+  const tc = don.taiChinh;
+  const canCoc = don.TrangThai === 'ChoCoc' ? Math.max(0, tc.tienCoc - tc.daThanhToan) : 0;
+  const laChuDon = user.vaiTro === 'KhachHang' && user.idKhachHang === don.IDKhachHang;
+  const conHan = don.TrangThai === 'ChoCoc' && new Date(don.HanGiuCho) > new Date();
+
+  const thanhToanOnline = async () => {
+    setMsg(null); setBusy(true);
+    try { const r = await api(`/thanh-toan/don/${don.IDDonHang}/tao-giao-dich`, { method: 'POST' }); navigate(r.url); }
+    catch (e) { setMsg({ text: e.message }); setBusy(false); }
+  };
+  const thuTaiQuay = async (e) => {
+    e.preventDefault(); setMsg(null); setBusy(true);
+    try {
+      const r = await api(`/thanh-toan/don/${don.IDDonHang}/thu-tai-quay`, { method: 'POST', body: { soTien: Number(thu.soTien), phuongThuc: thu.phuongThuc } });
+      setMsg({ type: 'success', text: `${r.message}. ` });
+      setThu({ soTien: '', phuongThuc: 'TienMat' });
+      window.open(`/phieu-thu/${r.idThanhToan}`, '_blank');
+      await load();
+    } catch (e2) { setMsg({ text: e2.message }); }
+    finally { setBusy(false); }
+  };
+
+  return (
+    <div className="page">
+      <BackLink to={staff ? '/quan-tri/don-hang' : '/don-cua-toi'}>{staff ? 'Danh sách đơn hàng' : 'Đơn của tôi'}</BackLink>
+      <div className="page-head">
+        <div>
+          <h1>Đơn {don.MaDonHang} <StatusBadge trangThai={don.TrangThai} /></h1>
+          <p className="muted">{don.TenGoi} · tạo lúc {fmtNgayGio(don.NgayTao)}{don.TenNhanVienTao && ` · Sale tạo hộ: ${don.TenNhanVienTao}`}</p>
+        </div>
+      </div>
+      <Msg msg={msg} />
+
+      {don.TrangThai === 'ChoCoc' && (
+        <div className={`hold-banner ${conHan ? '' : 'expired'}`}>
+          {conHan ? <>Lịch đang được giữ chỗ, còn <Countdown den={don.HanGiuCho} onHet={load} /> để đặt cọc <b>{formatTien(canCoc)}</b>.</>
+            : <>Đã quá hạn giữ chỗ. Hệ thống sẽ tự hủy đơn trong ít phút.</>}
+          {laChuDon && conHan && <button className="btn" disabled={busy} onClick={thanhToanOnline}>Thanh toán cọc trực tuyến</button>}
+        </div>
+      )}
+      {don.LyDoHuy && <div className="alert error">Lý do hủy: {don.LyDoHuy}</div>}
+
+      <div className="card"><h3>Tiến độ</h3><Timeline don={don} /></div>
+
+      <div className="detail-grid">
+        <div>
+          <div className="card">
+            <h3>Lịch chụp</h3>
+            {don.buoiChup.map((b, i) => (
+              <div key={b.IDBuoiChup} className="buoi-row">
+                <div className="buoi-date"><b>{fmtGio(b.BatDau)}–{fmtGio(b.KetThuc)}</b><span>{fmtNgay(b.BatDau)}</span></div>
+                <div>
+                  <div><b>Buổi {i + 1}</b> · {b.DiaDiem ? `Ngoại cảnh: ${b.DiaDiem}` : b.TenPhong || 'Trong studio (chờ xếp phòng)'}</div>
+                  <div className="muted">
+                    {b.PhanCong.length ? b.PhanCong.map((p) => `${p.hoTen} (${p.vaiTro === 'ThoChinh' ? 'thợ chính' : 'thợ phụ'})`).join(', ') : 'Chưa phân công nhiếp ảnh viên'}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+          {staff && (
+            <div className="card">
+              <h3>Khách hàng</h3>
+              <p><b>{don.TenKhachHang}</b> · {don.SdtKhachHang}{don.EmailKhachHang && ` · ${don.EmailKhachHang}`}</p>
+              {don.GhiChu && <p className="muted">Ghi chú: {don.GhiChu}</p>}
+              <p className="muted">Cho phép dùng ảnh làm portfolio: {don.ChoPhepPortfolio ? 'Có' : 'Không'}</p>
+              {don.MaMoi && <p>Mã mời thành viên kỷ yếu: <b>{don.MaMoi}</b></p>}
+            </div>
+          )}
+          <div className="card">
+            <h3>Lịch sử giao dịch</h3>
+            {don.thanhToan.length === 0 ? <p className="muted">Chưa có giao dịch.</p> : (
+              <table>
+                <thead><tr><th>Thời gian</th><th>Loại</th><th>Phương thức</th><th>Kết quả</th><th className="right">Số tiền</th><th /></tr></thead>
+                <tbody>
+                  {don.thanhToan.map((t) => (
+                    <tr key={t.IDThanhToan}>
+                      <td>{fmtNgayGio(t.ThoiGian)}</td>
+                      <td>{TEN_LOAI_TT[t.LoaiThanhToan]}</td>
+                      <td>{TEN_PHUONG_THUC[t.PhuongThuc]}{t.TenNguoiGhiNhan && <><br /><small className="muted">{t.TenNguoiGhiNhan}</small></>}</td>
+                      <td>{{ ThanhCong: '✓ Thành công', ThatBai: '✕ Thất bại', ChoXuLy: '… Chờ xử lý' }[t.TrangThai]}</td>
+                      <td className="right">{formatTien(t.SoTien)}</td>
+                      <td>{t.TrangThai === 'ThanhCong' && <a href={`/phieu-thu/${t.IDThanhToan}`} target="_blank" rel="noreferrer">Phiếu thu</a>}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </div>
+        <aside>
+          <div className="card summary">
+            <h3>Thanh toán</h3>
+            <div className="sum-row"><span>Gói {don.TenGoi}</span><span>{formatTien(don.GiaGoi)}</span></div>
+            {don.phuTro.map((p) => (
+              <div key={p.IDDichVuPT} className="sum-row"><span>{p.TenDichVu} × {p.SoLuong}</span><span>{formatTien(p.SoLuong * p.DonGia)}</span></div>
+            ))}
+            {don.phuPhi.filter((p) => p.TrangThai === 'DaDuyet').map((p) => (
+              <div key={p.IDPhuPhi} className="sum-row"><span>Phụ phí: {p.LyDo}</span><span>{formatTien(p.SoTien)}</span></div>
+            ))}
+            {don.GiamGia > 0 && <div className="sum-row"><span>Khuyến mãi</span><span>−{formatTien(don.GiamGia)}</span></div>}
+            <hr />
+            <div className="sum-row total"><span>Tổng giá trị</span><b>{formatTien(tc.tongGiaTri)}</b></div>
+            <div className="sum-row"><span>Tiền cọc ({don.PhanTramCoc}%)</span><span>{formatTien(tc.tienCoc)}</span></div>
+            <div className="sum-row"><span>Đã thanh toán</span><span>{formatTien(tc.daThanhToan)}</span></div>
+            <div className="sum-row total"><span>Còn lại</span><b className="gold">{formatTien(tc.conLai)}</b></div>
+          </div>
+          {staff && !['DaHuy', 'HoanThanh'].includes(don.TrangThai) && tc.conLai > 0 && (don.TrangThai !== 'ChoCoc' || conHan) && (
+            <form className="card form" onSubmit={thuTaiQuay}>
+              <h3>Thu tiền tại quầy</h3>
+              <label>Số tiền (₫)
+                <input type="number" min="1" max={tc.conLai} required value={thu.soTien} onChange={(e) => setThu({ ...thu, soTien: e.target.value })} />
+              </label>
+              <div className="quick-amounts">
+                {canCoc > 0 && <button type="button" className="btn-ghost small" onClick={() => setThu({ ...thu, soTien: canCoc })}>Đủ cọc</button>}
+                <button type="button" className="btn-ghost small" onClick={() => setThu({ ...thu, soTien: tc.conLai })}>Toàn bộ còn lại</button>
+              </div>
+              <label>Phương thức
+                <select value={thu.phuongThuc} onChange={(e) => setThu({ ...thu, phuongThuc: e.target.value })}>
+                  <option value="TienMat">Tiền mặt</option><option value="ChuyenKhoan">Chuyển khoản</option>
+                </select>
+              </label>
+              <button className="btn" disabled={busy}>Ghi nhận và in phiếu thu</button>
+              <p className="hint">Phiếu thu là biên nhận, không phải hóa đơn điện tử.</p>
+            </form>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Cổng thanh toán giả lập
+export function GatewayPage() {
+  const ma = new URLSearchParams(window.location.search).get('ma');
+  const navigate = useNavigate();
+  const [gd, setGd] = useState(null);
+  const [kq, setKq] = useState(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { api(`/cong-gia-lap/${ma}`).then(setGd).catch((e) => setErr(e.message)); }, [ma]);
+  const gui = async (thanhCong) => {
+    try { setKq(await api(`/cong-gia-lap/${ma}/ket-qua`, { method: 'POST', body: { thanhCong } })); }
+    catch (e) { setErr(e.message); }
+  };
+  return (
+    <div className="gateway">
+      <div className="gateway-card">
+        <div className="gateway-brand">SandboxPay <span>Cổng thanh toán giả lập</span></div>
+        {err && <div className="alert error">{err}</div>}
+        {gd && !kq && (
+          <>
+            <p className="muted">Merchant: T-Stamp Studio</p>
+            <div className="gw-row"><span>Đơn hàng</span><b>{gd.MaDonHang}</b></div>
+            <div className="gw-row"><span>Nội dung</span><b>{TEN_LOAI_TT[gd.LoaiThanhToan]}</b></div>
+            <div className="gw-row"><span>Mã giao dịch</span><code>{gd.MaGiaoDichCong}</code></div>
+            <div className="gw-amount">{formatTien(gd.SoTien)}</div>
+            {gd.TrangThai !== 'ChoXuLy' ? <div className="alert error">Giao dịch đã được xử lý.</div> : (
+              <div className="gw-actions">
+                <button className="btn" onClick={() => gui(true)}>Thanh toán</button>
+                <button className="btn-ghost" onClick={() => gui(false)}>Hủy giao dịch</button>
+              </div>
+            )}
+            <p className="hint">Đây là cổng giả lập thay cho VNPay/MoMo trong bản demo: không có tiền thật được chuyển. Khi bấm Thanh toán, cổng gửi kết quả có chữ ký HMAC về hệ thống (IPN).</p>
+          </>
+        )}
+        {kq && (
+          <>
+            <div className={`gw-result ${kq.ketQua === '00' && kq.ipn.RspCode === '00' ? 'ok' : 'fail'}`}>
+              {kq.ketQua === '00' && kq.ipn.RspCode === '00' ? '✓ Thanh toán thành công' : `✕ ${kq.ketQua === '00' ? kq.ipn.Message : 'Giao dịch đã bị hủy'}`}
+            </div>
+            <p className="hint">Phản hồi IPN từ hệ thống: {kq.ipn.RspCode} – {kq.ipn.Message}</p>
+            <button className="btn block" onClick={() => navigate(`/don-cua-toi/${kq.idDonHang}`)}>Quay về đơn hàng</button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- Phiếu thu (in)
+export function ReceiptPage() {
+  const { id } = useParams();
+  const [t, setT] = useState(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { api(`/thanh-toan/${id}/phieu-thu`).then(setT).catch((e) => setErr(e.message)); }, [id]);
+  if (err) return <div className="receipt"><div className="alert error">{err}</div></div>;
+  if (!t) return null;
+  return (
+    <div className="receipt">
+      <div className="receipt-paper">
+        <div className="receipt-head">
+          <div><b>T-STAMP STUDIO</b><br /><small>Studio chụp ảnh cưới, kỷ yếu</small></div>
+          <div className="right"><small>Số phiếu</small><br /><b>PT-{String(t.IDThanhToan).padStart(6, '0')}</b></div>
+        </div>
+        <h2>PHIẾU THU</h2>
+        <p className="center muted">Ngày {fmtNgayGio(t.ThoiGian)}</p>
+        <table>
+          <tbody>
+            <tr><td>Khách hàng</td><td><b>{t.TenKhachHang}</b> – {t.SoDienThoai}</td></tr>
+            <tr><td>Đơn hàng</td><td>{t.MaDonHang} – {t.TenGoi}</td></tr>
+            <tr><td>Nội dung</td><td>{TEN_LOAI_TT[t.LoaiThanhToan]}</td></tr>
+            <tr><td>Phương thức</td><td>{TEN_PHUONG_THUC[t.PhuongThuc]}{t.MaGiaoDichCong && ` (mã ${t.MaGiaoDichCong})`}</td></tr>
+            <tr><td>Số tiền</td><td className="receipt-amount">{formatTien(t.SoTien)}</td></tr>
+            <tr><td>Tổng giá trị đơn</td><td>{formatTien(t.congNo.tongGiaTri)}</td></tr>
+            <tr><td>Đã thanh toán</td><td>{formatTien(t.congNo.daThanhToan)}</td></tr>
+            <tr><td>Còn lại</td><td><b>{formatTien(t.congNo.conLai)}</b></td></tr>
+          </tbody>
+        </table>
+        <div className="receipt-sign">
+          <div>Khách hàng<br /><small>(ký, ghi rõ họ tên)</small></div>
+          <div>Người thu tiền<br /><small>{t.TenNguoiGhiNhan || 'Cổng thanh toán'}</small></div>
+        </div>
+        <p className="hint center">Phiếu thu là biên nhận của studio, không thay thế hóa đơn điện tử.</p>
+      </div>
+      <button className="btn no-print" onClick={() => window.print()}>In phiếu thu</button>
+    </div>
+  );
+}

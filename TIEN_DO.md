@@ -17,14 +17,19 @@ File này ghi lại đã làm gì và việc tiếp theo, để bất kỳ phiê
 - [x] Chạy thử với MySQL 8.4.13 trên máy: tự tạo 23 bảng + dữ liệu mẫu; `npm run test:api` 36/36 đạt; kiểm tra giao diện đăng nhập, menu theo vai trò, chặn truy cập trái quyền
 - [ ] Chạy thử bằng Docker Compose (cần cài Docker Desktop) – làm trước khi nộp
 
-## Đợt 2 – Đặt lịch, thanh toán cọc, xếp lịch
-- XL24 Quản lý gói và dịch vụ phụ trợ (thêm, sửa, ẩn)
-- XL06 Đặt lịch + giữ chỗ 30 phút (kiểm tra giờ mở cửa, ≥ 24h, trùng phòng/thợ trong transaction); Sale tạo đơn hộ, quản lý hồ sơ khách
-- XL09 Cron hủy giữ chỗ quá hạn
-- XL07/XL08 Thanh toán cọc: cổng giả lập + IPN (chữ ký HMAC, chống trùng MaGiaoDichCong); thu tại quầy, phiếu thu
-- XL12 Điều phối lịch chụp (thợ chính, phòng, thời gian di chuyển)
-- XL02/XL03 Đơn của tôi + timeline tiến độ (LichSuTrangThai), danh sách & chi tiết đơn cho Sale
-- Seed: đơn hàng ở các trạng thái Chờ cọc → Đã xếp lịch
+## Đợt 2 – Đặt lịch, thanh toán cọc, xếp lịch ✅ (đã kiểm thử 21/12/2026)
+- [x] XL24 Quản lý gói và dịch vụ phụ trợ (thêm, sửa, ẩn; gói đã có đơn chỉ được ẩn)
+- [x] XL06 Đặt lịch + giữ chỗ 30 phút: giờ mở cửa 08–21, đặt trước ≥ 24h, kiểm tra còn thợ/phòng trong transaction có khóa
+- [x] Sale tạo đơn hộ khách, quản lý hồ sơ khách (tra cứu SĐT, ghi chú, đồng ý NĐ 13/2023)
+- [x] XL09 Cron hủy giữ chỗ quá hạn (chạy mỗi 60 giây)
+- [x] XL07/XL08 Thanh toán cọc: cổng giả lập SandboxPay + IPN (chữ ký HMAC, chống trùng MaGiaoDichCong); thu tại quầy, phiếu thu in được
+- [x] XL12 Điều phối lịch chụp: thợ chính/phụ, phòng hoặc ngoại cảnh + thời gian di chuyển, chặn trùng thợ/phòng, phòng bảo trì
+- [x] XL02/XL03 Đơn của tôi + timeline tiến độ, chi tiết đơn, chuông thông báo; danh sách & chi tiết đơn cho Sale
+- [x] Trang "Tài khoản của tôi" (xem thông tin, đổi mật khẩu) cho mọi vai trò
+- [x] Seed: 5 đơn mẫu (Chờ cọc, Đã cọc ×2, Đã xếp lịch, Đã hủy). Đơn Chờ cọc mẫu tự hủy sau 25 phút đúng quy tắc giữ chỗ
+- [x] Kiểm thử: `tests/dot2.test.mjs` 35 ca (cùng 36 ca đợt 1 qua `npm run test:api`)
+
+Ghi chú cho đợt sau: khoản thu tại quầy trước khi đủ cọc ghi loại `Coc`, sau đó ghi `ConLai`; loại `PhuThu` dành cho phụ phí phát sinh (đợt 3).
 
 ## Đợt 3 – Chụp ảnh, tải ảnh, chọn ảnh
 - MinIO trong docker-compose, presigned URL

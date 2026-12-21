@@ -2,6 +2,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react
 import { useAuth, TEN_VAI_TRO, laNhanVien } from '../auth.jsx';
 import { menuCho, MENU_KHACH } from '../menu.js';
 import DemoSwitcher from './DemoSwitcher.jsx';
+import { NotificationBell } from './common.jsx';
 
 export function Logo({ light }) {
   return (
@@ -17,7 +18,7 @@ export function RequireRole({ roles, children }) {
   const { user, loading } = useAuth();
   const location = useLocation();
   if (loading) return <div className="page-loading">Đang tải…</div>;
-  if (!user) return <Navigate to="/dang-nhap" replace state={{ from: location.pathname }} />;
+  if (!user) return <Navigate to="/dang-nhap" replace state={{ from: location.pathname + location.search }} />;
   const ok = roles.includes(user.vaiTro) || (user.vaiTro === 'QuanLy' && roles.includes('Sale'));
   if (!ok) return <KhongCoQuyen />;
   return children;
@@ -39,13 +40,15 @@ function UserMenu({ dark }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   if (!user) return null;
+  const hoSo = user.vaiTro === 'KhachHang' ? '/tai-khoan' : '/quan-tri/ho-so';
   return (
     <div className={`user-menu ${dark ? 'dark' : ''}`}>
-      <div className="avatar">{user.hoTen?.split(' ').pop()?.[0] || '?'}</div>
-      <div className="user-info">
+      <NotificationBell />
+      <Link to={hoSo} className="avatar" title="Tài khoản của tôi">{user.hoTen?.split(' ').pop()?.[0] || '?'}</Link>
+      <Link to={hoSo} className="user-info">
         <b>{user.hoTen}</b>
         <span>{TEN_VAI_TRO[user.vaiTro]}</span>
-      </div>
+      </Link>
       <button className="btn-ghost small" onClick={() => { logout(); navigate('/dang-nhap'); }}>Đăng xuất</button>
     </div>
   );

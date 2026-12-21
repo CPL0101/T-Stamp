@@ -99,7 +99,115 @@ export async function seedIfEmpty() {
       await conn.query(`INSERT INTO PhongChup (TenPhong, TrangThai) VALUES (?, ?)`, [ten, tt]);
     }
   });
-  // Đợt 2–5 sẽ bổ sung: đơn hàng ở mọi trạng thái, buổi chụp, ảnh, album, thanh toán…
+  await seedDonHangMau();
   console.log(`[seed] Xong. Mật khẩu chung cho tài khoản demo: ${DEMO_PASSWORD}`);
   return true;
+}
+
+// ---------------------------------------------------------------- Đơn hàng mẫu (đợt 2)
+// Ngày giờ tính tương đối so với lúc nạp dữ liệu để luôn là lịch trong tương lai.
+// Đợt 3–5 sẽ bổ sung đơn ở các trạng thái Đã chụp → Hoàn thành.
+const pad2 = (n) => String(n).padStart(2, '0');
+const ngayGio = (soNgay, gio, phut = 0) => {
+  const d = new Date(Date.now() + soNgay * 86400000);
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(gio)}:${pad2(phut)}:00`;
+};
+const LUONG = ['ChoCoc', 'DaCoc', 'DaXepLich', 'DaChup', 'DangHauKy', 'ChoDuyetLayout', 'ChoTatToan', 'DangIn', 'HoanThanh'];
+
+async function seedDonHangMau() {
+  const id = async (conn, sql, p) => (await conn.query(sql, p))[0][0];
+  await withTransaction(async (conn) => {
+    const kh = async (email) => (await id(conn, `SELECT IDKhachHang, IDNguoiDung FROM KhachHang WHERE Email = ?`, [email]));
+    const nv = async (email) => (await id(conn, `SELECT nv.IDNhanVien, nv.IDNguoiDung FROM NhanVien nv JOIN NguoiDung nd ON nd.IDNguoiDung = nv.IDNguoiDung WHERE nd.Email = ?`, [email]));
+    const goi = async (ten) => id(conn, `SELECT * FROM GoiDichVu WHERE TenGoi = ?`, [ten]);
+    const [k1, k2, k3, k4] = [await kh('khach@tstamp.test'), await kh('khach2@tstamp.test'), await kh('khach3@tstamp.test'), await kh('khach4@tstamp.test')];
+    const [ql, sale, sale2, na1, na2] = [await nv('quanly@tstamp.test'), await nv('sale@tstamp.test'), await nv('sale2@tstamp.test'), await nv('nhiepanh@tstamp.test'), await nv('nhiepanh2@tstamp.test')];
+    let stt = 0;
+
+    async function taoDon({ khach, tenGoi, trangThai, nhanVienTao = null, buoi, phuTro = [], thanhToan = [], phanCong = [], ngayTaoTruoc = 1, lyDoHuy = null, giuChoPhut = null, ghiChu = null, portfolio = false }) {
+      const g = await goi(tenGoi);
+      stt += 1;
+      const ma = `TS-${new Date().getFullYear()}-${String(stt).padStart(5, '0')}`;
+      const maMoi = g.LoaiGoi === 'KyYeuTapThe' ? `LOP12A${stt}` : null;
+      const [r] = await conn.query(
+        `INSERT INTO DonHang (MaDonHang, MaMoi, IDKhachHang, IDGoi, IDNhanVienTao, GiaGoi, TrangThai, HanGiuCho, NgayTao, ChoPhepPortfolio, LyDoHuy, GhiChu)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ${giuChoPhut === null ? 'NULL' : `DATE_ADD(NOW(), INTERVAL ${giuChoPhut} MINUTE)`},
+                 DATE_SUB(NOW(), INTERVAL ? HOUR), ?, ?, ?)`,
+        [ma, maMoi, khach.IDKhachHang, g.IDGoi, nhanVienTao?.IDNhanVien || null, g.GiaTien, trangThai, ngayTaoTruoc * 24, portfolio, lyDoHuy, ghiChu]
+      );
+      const idDon = r.insertId;
+      if (maMoi) await conn.query(`INSERT INTO ThanhVienDonHang VALUES (?, ?, TRUE)`, [idDon, khach.IDKhachHang]);
+      for (const p of phuTro) {
+        const dv = await id(conn, `SELECT * FROM DichVuPhuTro WHERE TenDichVu = ?`, [p.ten]);
+        await conn.query(`INSERT INTO ChiTietPhuTro VALUES (?, ?, ?, ?)`, [idDon, dv.IDDichVuPT, p.soLuong, dv.DonGia]);
+      }
+      for (const [i, b] of buoi.entries()) {
+        const batDau = ngayGio(b.soNgay, b.gio);
+        const [rb] = await conn.query(
+          `INSERT INTO BuoiChup (IDDonHang, IDPhong, DiaDiem, BatDau, KetThuc, PhutDiChuyen, TrangThai, IDQuanLyDieuPhoi)
+           VALUES (?, ?, ?, ?, DATE_ADD(?, INTERVAL ? MINUTE), ?, ?, ?)`,
+          [idDon, b.phong || null, b.diaDiem || null, batDau, batDau, g.ThoiLuongPhut, b.diChuyen || 0,
+            trangThai === 'DaHuy' ? 'Huy' : phanCong[i] ? 'DaXepLich' : 'ChoXepLich', phanCong[i] ? ql.IDNhanVien : null]
+        );
+        if (phanCong[i]) {
+          for (const [j, n] of phanCong[i].entries()) {
+            await conn.query(`INSERT INTO PhanCongChup VALUES (?, ?, ?)`, [rb.insertId, n.IDNhanVien, j === 0 ? 'ThoChinh' : 'ThoPhu']);
+            await conn.query(
+              `INSERT INTO ThongBao (IDNhanVien, IDDonHang, LoaiThongBao, Kenh, MocKichHoat, TieuDe, NoiDung, TrangThai, ThoiGianGui)
+               VALUES (?, ?, 'GiaoViec', 'App', ?, ?, ?, 'DaGui', NOW())`,
+              [n.IDNhanVien, idDon, `B${rb.insertId}:${n.IDNhanVien}`, `Lịch chụp mới – đơn ${ma}`, `Bạn được phân công buổi chụp ${batDau.slice(0, 16)}.`]
+            );
+          }
+        }
+      }
+      for (const t of thanhToan) {
+        await conn.query(
+          `INSERT INTO ThanhToan (IDDonHang, LoaiThanhToan, SoTien, PhuongThuc, MaGiaoDichCong, TrangThai, IDNhanVienGhiNhan, ThoiGian)
+           VALUES (?, ?, ?, ?, ?, 'ThanhCong', ?, DATE_SUB(NOW(), INTERVAL ? HOUR))`,
+          [idDon, t.loai, t.soTien, t.phuongThuc, t.phuongThuc === 'CongThanhToan' ? `SEED${idDon}${t.loai}` : null,
+            t.phuongThuc === 'CongThanhToan' ? null : (t.nguoiThu || sale).IDNhanVien, ngayTaoTruoc * 24 - 1]
+        );
+      }
+      // Lịch sử trạng thái theo luồng
+      const nguoi = { ChoCoc: nhanVienTao?.IDNguoiDung || khach.IDNguoiDung, DaCoc: null, DaXepLich: ql.IDNguoiDung };
+      const den = trangThai === 'DaHuy' ? ['ChoCoc'] : LUONG.slice(0, LUONG.indexOf(trangThai) + 1);
+      let truoc = null;
+      for (const [i, tt] of [...den, ...(trangThai === 'DaHuy' ? ['DaHuy'] : [])].entries()) {
+        await conn.query(
+          `INSERT INTO LichSuTrangThai (IDDonHang, TrangThaiCu, TrangThaiMoi, IDNguoiThucHien, ThoiGian)
+           VALUES (?, ?, ?, ?, DATE_SUB(NOW(), INTERVAL ? MINUTE))`,
+          [idDon, truoc, tt, nguoi[tt] ?? null, Math.max(1, ngayTaoTruoc * 24 * 60 - i * 40)]
+        );
+        await conn.query(
+          `INSERT IGNORE INTO ThongBao (IDKhachHang, IDDonHang, LoaiThongBao, Kenh, MocKichHoat, TieuDe, NoiDung, TrangThai, ThoiGianGui, DaDoc)
+           VALUES (?, ?, 'DoiTrangThai', 'App', ?, ?, ?, 'DaGui', NOW(), TRUE)`,
+          [khach.IDKhachHang, idDon, `${idDon}:${tt}`, `Đơn ${ma}: cập nhật trạng thái`, `Đơn ${ma} chuyển sang trạng thái mới.`]
+        );
+        truoc = tt;
+      }
+      return idDon;
+    }
+
+    // 1. Cưới tiêu chuẩn – đã cọc qua cổng, đã xếp lịch (phòng B, thợ chính Đức Anh)
+    await taoDon({ khach: k1, tenGoi: 'Cưới Tiêu chuẩn', trangThai: 'DaXepLich', ngayTaoTruoc: 6, portfolio: true,
+      ghiChu: 'Muốn concept Hàn Quốc tông trắng kem',
+      phuTro: [{ ten: 'Trang điểm cô dâu', soLuong: 1 }, { ten: 'Thuê váy cưới cao cấp', soLuong: 1 }],
+      buoi: [{ soNgay: 5, gio: 9, phong: 2 }], phanCong: [[na1, na2]],
+      thanhToan: [{ loai: 'Coc', soTien: 4650000, phuongThuc: 'CongThanhToan' }] });
+    // 2. Cưới VIP 2 buổi – Sale tạo hộ, đã cọc tiền mặt, mới xếp 1/2 buổi
+    await taoDon({ khach: k3, tenGoi: 'Cưới VIP Studio + Ngoại cảnh', trangThai: 'DaCoc', nhanVienTao: sale2, ngayTaoTruoc: 3,
+      buoi: [{ soNgay: 9, gio: 8, phong: 1 }, { soNgay: 12, gio: 14, diaDiem: 'Phố đi bộ Nguyễn Huệ, Quận 1', diChuyen: 45 }],
+      phanCong: [[na2]],
+      thanhToan: [{ loai: 'Coc', soTien: 7500000, phuongThuc: 'TienMat', nguoiThu: sale2 }] });
+    // 3. Kỷ yếu cá nhân – đã cọc chuyển khoản, chờ xếp lịch
+    await taoDon({ khach: k4, tenGoi: 'Kỷ yếu cá nhân', trangThai: 'DaCoc', ngayTaoTruoc: 2,
+      buoi: [{ soNgay: 3, gio: 14 }], thanhToan: [{ loai: 'Coc', soTien: 750000, phuongThuc: 'ChuyenKhoan' }] });
+    // 4. Kỷ yếu tập thể – đang giữ chỗ, chờ cọc (còn 25 phút)
+    await taoDon({ khach: k2, tenGoi: 'Kỷ yếu tập thể (lớp)', trangThai: 'ChoCoc', ngayTaoTruoc: 0.003, giuChoPhut: 25,
+      ghiChu: 'Lớp 12A1 THPT Lê Quý Đôn, 38 học sinh',
+      buoi: [{ soNgay: 7, gio: 8, diaDiem: 'Trường THPT Lê Quý Đôn, Quận 3', diChuyen: 30 }] });
+    // 5. Gia đình – đã hủy do quá hạn giữ chỗ
+    await taoDon({ khach: k4, tenGoi: 'Gia đình', trangThai: 'DaHuy', ngayTaoTruoc: 4, lyDoHuy: 'Quá hạn giữ chỗ 30 phút chưa đặt cọc',
+      buoi: [{ soNgay: 2, gio: 16 }] });
+  });
 }
