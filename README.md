@@ -63,7 +63,7 @@ Mật khẩu chung cho mọi tài khoản demo: **`Tstamp@2026`**
 | API | Node.js 22 + Express |
 | CSDL | MySQL 8.4 (23 bảng, đúng thiết kế Chương III của báo cáo) |
 | Bảo mật | Mật khẩu băm bcrypt, JWT, phân quyền theo 5 vai trò ở cả backend và giao diện |
-| Email | Nodemailer + Mailpit (hộp thư giả lập, không gửi ra Internet) |
+| Email | Nodemailer + Mailpit (hộp thư giả lập); tùy chọn gửi thật qua Gmail SMTP |
 | Triển khai | Docker Compose (mysql, mailpit, backend, frontend/nginx) |
 
 Các dịch vụ bên ngoài trong báo cáo được thay bằng bản chạy cục bộ để hệ thống hoạt động khép kín, không cần Internet:
@@ -110,6 +110,19 @@ Kiểm thử API (khi backend đang chạy): `npm run test:api`. Nên chạy tr�
 `DB_NAME=tstamp_test npm run seed:reset`, chạy backend thứ hai với `PORT=4001 DB_NAME=tstamp_test`, rồi `API=http://localhost:4001/api DB_NAME=tstamp_test npm run test:api`.
 Khi không cấu hình SMTP, nội dung email (đường dẫn kích hoạt, đặt lại mật khẩu) được in ra terminal của backend.
 Tạo lại CSDL từ đầu: `npm run seed:reset` (trong thư mục backend).
+
+### Gửi email thật qua Gmail (tùy chọn)
+1. Dùng một Gmail riêng cho hệ thống, bật **xác minh 2 bước**, rồi tạo **App Password** tại https://myaccount.google.com/apppasswords.
+2. Điền vào `backend/.env` (chạy trên máy) hoặc file `.env` cạnh `docker-compose.yml` (chạy Docker):
+   ```
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=465
+   SMTP_USER=gmail-cua-he-thong@gmail.com
+   SMTP_PASS=app-password-16-ky-tu
+   ```
+3. Thử: `npm run thu-email -- dia-chi-nhan@gmail.com` (trong thư mục backend), rồi khởi động lại backend.
+
+Tài khoản demo đuôi `@tstamp.test` không có hộp thư thật nên email của chúng vẫn chỉ in ra terminal. Muốn nhận email quên mật khẩu, hãy đăng ký một tài khoản bằng Gmail thật. **Không commit file `.env`.**
 
 ## 6. Xử lý lỗi thường gặp
 

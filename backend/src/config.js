@@ -23,7 +23,10 @@ export const config = {
   smtp: {
     host: env.SMTP_HOST || '',
     port: Number(env.SMTP_PORT || 1025),
-    from: env.SMTP_FROM || 'T-Stamp Studio <no-reply@tstamp.test>',
+    // Gmail: SMTP_HOST=smtp.gmail.com, SMTP_PORT=465, SMTP_USER=<gmail>, SMTP_PASS=<App Password 16 ký tự>
+    user: env.SMTP_USER || '',
+    pass: (env.SMTP_PASS || '').replace(/\s+/g, ''),
+    from: env.SMTP_FROM || (env.SMTP_USER ? `T-Stamp Studio <${env.SMTP_USER}>` : 'T-Stamp Studio <no-reply@tstamp.test>'),
   },
   // Khóa bí mật dùng chung giữa hệ thống và cổng thanh toán (ký/kiểm tra chữ ký IPN)
   gatewaySecret: env.GATEWAY_SECRET || 'tstamp-cong-thanh-toan-gia-lap',

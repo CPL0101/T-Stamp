@@ -45,8 +45,12 @@ services:
       DB_NAME: tstamp
       JWT_SECRET: ${JWT_SECRET:-tstamp-demo-secret-doi-khi-trien-khai}
       APP_URL: http://localhost:3000
-      SMTP_HOST: mailpit
-      SMTP_PORT: 1025
+      # Mặc định gửi vào Mailpit. Gửi Gmail thật: tạo file .env cạnh docker-compose.yml với SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
       DEMO_MODE: ${DEMO_MODE:-true}
       STORAGE_DIR: /app/storage/
     volumes:

@@ -1,3 +1,4 @@
+import { kiemTraSmtp } from './services/mail.js';
 import express from 'express';
 import cors from 'cors';
 import { config } from './config.js';
@@ -64,6 +65,7 @@ app.use((err, _req, res, _next) => {
 const { created } = await initDb();
 await seedIfEmpty();
 startCron();
+kiemTraSmtp();
 app.listen(config.port, () => {
   console.log(`[api] T-Stamp Studio API chạy tại http://localhost:${config.port} ${created ? '(CSDL vừa được tạo mới)' : ''}`);
 });
