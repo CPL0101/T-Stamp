@@ -14,6 +14,7 @@ import { ShootSchedulePage, UploadPage } from './pages/PhotographerPages.jsx';
 import PhotoSelectPage from './pages/PhotoSelectPage.jsx';
 import ApprovalPage from './pages/ApprovalPage.jsx';
 import Placeholder from './pages/Placeholder.jsx';
+import { AlbumReviewPage, AlbumWorkPage, AssignPostPage, MyAlbumsPage } from './pages/AlbumPages.jsx';
 import { MENU_NHAN_VIEN } from './menu.js';
 
 const NHAN_VIEN = ['QuanLy', 'Sale', 'NhiepAnh', 'HauKy'];
@@ -29,6 +30,8 @@ const DA_XONG = {
   '/quan-tri/phe-duyet': <ApprovalPage />,
   '/quan-tri/lich-chup': <ShootSchedulePage />,
   '/quan-tri/tai-anh': <UploadPage />,
+  '/quan-tri/phan-cong-hau-ky': <AssignPostPage />,
+  '/quan-tri/album': <MyAlbumsPage />,
 };
 
 function GuestOnly({ children }) {
@@ -63,6 +66,7 @@ export default function App() {
         <Route path="/don-cua-toi" element={K(<OrderList />)} />
         <Route path="/don-cua-toi/:id" element={K(<OrderDetail />)} />
         <Route path="/don-cua-toi/:id/chon-anh" element={K(<PhotoSelectPage />)} />
+        <Route path="/don-cua-toi/:id/album/:idAlbum" element={K(<AlbumReviewPage />)} />
         <Route path="/tai-khoan" element={K(<ProfilePage />)} />
       </Route>
 
@@ -71,6 +75,7 @@ export default function App() {
         <Route path="don-hang/tao" element={<RequireRole roles={['Sale']}><BookingPage staff /></RequireRole>} />
         <Route path="don-hang/:id" element={<RequireRole roles={['Sale']}><OrderDetail staff /></RequireRole>} />
         <Route path="ho-so" element={<ProfilePage />} />
+        <Route path="album/:id" element={<RequireRole roles={['HauKy', 'Sale']}><AlbumWorkPage /></RequireRole>} />
         {staffItems.map((i) => (
           <Route key={i.path} path={i.path.replace('/quan-tri/', '')} element={
             <RequireRole roles={i.roles}>{DA_XONG[i.path] || <Placeholder title={i.label} dot={i.dot} />}</RequireRole>

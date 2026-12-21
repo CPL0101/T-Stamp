@@ -117,6 +117,7 @@ const LUONG = ['ChoCoc', 'DaCoc', 'DaXepLich', 'DaChup', 'DangHauKy', 'ChoDuyetL
 async function seedDonHangMau() {
   const anhCanTao = [];
   const phienCanTao = [];
+  const albumCanTao = [];
   const id = async (conn, sql, p) => (await conn.query(sql, p))[0][0];
   await withTransaction(async (conn) => {
     const kh = async (email) => (await id(conn, `SELECT IDKhachHang, IDNguoiDung FROM KhachHang WHERE Email = ?`, [email]));
@@ -235,6 +236,28 @@ async function seedDonHangMau() {
     anhCanTao.push({ idBuoi: g8.dsBuoi[0], soAnh: 22, idNhanVien: na2.IDNhanVien, tienTo: 'GD' });
     phienCanTao.push({ idDon: g8.idDon, idKhachHang: k2.IDKhachHang, hanMuc: 20, chon: 18, chot: true });
     await conn.query(`INSERT INTO Album (IDDonHang, TenAlbum, SoTrangCamKet, SoLanSuaToiDa, Deadline) VALUES (?, 'Album Gia đình', 12, 2, DATE_ADD(CURDATE(), INTERVAL 6 DAY))`, [g8.idDon]);
+
+    // ---- Đợt 4: album, ghim nhận xét, duyệt ----
+    const [hk1] = [await nv('hauky@tstamp.test')];
+    // 9. Kỷ yếu cá nhân – bản nháp v1 đang chờ khách duyệt (khách đã ghim 1 nhận xét, chưa gửi)
+    const g9 = await taoDon({ khach: k1, tenGoi: 'Kỷ yếu cá nhân', trangThai: 'ChoDuyetLayout', ngayTaoTruoc: 18,
+      buoi: [{ soNgay: -10, gio: 8, phong: 3, trangThai: 'HoanThanh' }], phanCong: [[na2]],
+      thanhToan: [{ loai: 'Coc', soTien: 750000, phuongThuc: 'CongThanhToan' }] });
+    anhCanTao.push({ idBuoi: g9.dsBuoi[0], soAnh: 18, idNhanVien: na2.IDNhanVien, tienTo: 'KY' });
+    phienCanTao.push({ idDon: g9.idDon, idKhachHang: k1.IDKhachHang, hanMuc: 15, chon: 15, chot: true });
+    albumCanTao.push({ idDon: g9.idDon, ten: 'Album Kỷ yếu', soTrang: 10, soSua: 2, daDung: 0, hk: hk1, trangThai: 'ChoDuyet', han: -2,
+      phienBan: [{ trangThai: 'ChoDuyet', ghim: [[3, 0.3, 0.42, 'Ảnh này hơi tối, làm sáng giúp mình', 'Mo']] }], khach: k1 });
+    // 10. Gia đình – khách đã yêu cầu sửa v1 (3 ghim), hậu kỳ cần xử lý check-list rồi tải v2
+    const g10 = await taoDon({ khach: k3, tenGoi: 'Gia đình', trangThai: 'DangHauKy', ngayTaoTruoc: 20,
+      buoi: [{ soNgay: -12, gio: 9, phong: 1, trangThai: 'HoanThanh' }], phanCong: [[na1]],
+      thanhToan: [{ loai: 'Coc', soTien: 1750000, phuongThuc: 'TienMat' }] });
+    anhCanTao.push({ idBuoi: g10.dsBuoi[0], soAnh: 22, idNhanVien: na1.IDNhanVien, tienTo: 'FAM' });
+    phienCanTao.push({ idDon: g10.idDon, idKhachHang: k3.IDKhachHang, hanMuc: 20, chon: 20, chot: true });
+    albumCanTao.push({ idDon: g10.idDon, ten: 'Album Gia đình', soTrang: 12, soSua: 2, daDung: 1, hk: hk1, trangThai: 'YeuCauSua', han: -4,
+      phienBan: [{ trangThai: 'YeuCauSua', ghim: [
+        [1, 0.5, 0.86, 'Đổi tên album thành "Gia đình Bùi – Xuân 2027"', 'Mo'],
+        [2, 0.25, 0.5, 'Thay ảnh bên trái bằng ảnh cả nhà cười', 'Mo'],
+        [5, 0.7, 0.3, 'Xóa giúp người đi đường phía sau', 'Mo']] }], khach: k3 });
   });
 
   // Ảnh mẫu: tạo file JPEG, ghi bản ghi Anh, tạo preview có watermark (ngoài transaction vì tác vụ đọc lại CSDL)
@@ -260,6 +283,35 @@ async function seedDonHangMau() {
     for (const [i, { IDAnh }] of anh.entries()) {
       await pool.query(`INSERT INTO ChiTietChonAnh (IDPhienChon, IDAnh, GhiChu) VALUES (?, ?, ?)`,
         [r.insertId, IDAnh, i === 0 ? 'Làm sáng da, xóa mụn giúp mình' : null]);
+    }
+  }
+  // Album có bản nháp: dàn trang mẫu từ ảnh đã chọn, đóng watermark bản xem, thêm ghim nhận xét
+  const { dungTrangMau } = await import('./routes/album.js');
+  const { banCoWatermark } = await import('./services/anh.js');
+  for (const al of albumCanTao) {
+    const [r] = await pool.query(
+      `INSERT INTO Album (IDDonHang, TenAlbum, SoTrangCamKet, SoLanSuaToiDa, SoLanSuaDaDung, IDNhanVienHauKy, Deadline, TrangThai)
+       VALUES (?, ?, ?, ?, ?, ?, DATE_ADD(CURDATE(), INTERVAL ? DAY), ?)`,
+      [al.idDon, al.ten, al.soTrang, al.soSua, al.daDung, al.hk.IDNhanVien, al.han, al.trangThai]);
+    const [anh] = await pool.query(
+      `SELECT a.FileGocKey FROM ChiTietChonAnh c JOIN PhienChonAnh pc ON pc.IDPhienChon = c.IDPhienChon JOIN Anh a ON a.IDAnh = c.IDAnh
+        WHERE pc.IDDonHang = ? ORDER BY a.TenFile`, [al.idDon]);
+    for (const [v, pb] of al.phienBan.entries()) {
+      const [rp] = await pool.query(`INSERT INTO PhienBanNhap (IDAlbum, SoPhienBan, TrangThai, IDNguoiUpload, NgayUpload) VALUES (?, ?, ?, ?, DATE_SUB(NOW(), INTERVAL 1 DAY))`,
+        [r.insertId, v + 1, pb.trangThai, al.hk.IDNhanVien]);
+      const idTrang = {};
+      for (let i = 1; i <= al.soTrang; i++) {
+        const key = `don/${al.idDon}/album/${r.insertId}/nhap/mau-v${v + 1}-${i}.jpg`;
+        const buf = await dungTrangMau({ i, tong: al.soTrang, tenAlbum: al.ten, phienBan: v + 1, anh });
+        await ghi(key, buf);
+        await ghi(key.replace('/nhap/', '/nhap-xem/'), await banCoWatermark(buf, 1600, false));
+        const [rt] = await pool.query(`INSERT INTO TrangAlbum (IDPhienBan, SoTrang, FileKey) VALUES (?, ?, ?)`, [rp.insertId, i, key]);
+        idTrang[i] = rt.insertId;
+      }
+      for (const [trang, x, y, noiDung, tt] of pb.ghim) {
+        await pool.query(`INSERT INTO GhimNhanXet (IDTrang, IDNguoiTao, ToaDoX, ToaDoY, NoiDung, TrangThai) VALUES (?, ?, ?, ?, ?, ?)`,
+          [idTrang[trang], al.khach.IDNguoiDung, x, y, noiDung, tt]);
+      }
     }
   }
 }

@@ -25,7 +25,7 @@ function lopWatermark(w, h, nho = false) {
   return Buffer.from(svg);
 }
 
-async function banCoWatermark(buffer, canhDai, nho) {
+export async function banCoWatermark(buffer, canhDai, nho) {
   const { data, info } = await sharp(buffer).rotate()
     .resize(canhDai, canhDai, { fit: 'inside', withoutEnlargement: true })
     .toBuffer({ resolveWithObject: true });

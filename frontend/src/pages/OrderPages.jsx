@@ -1,4 +1,5 @@
 // IV.1.5 Theo dõi tiến độ đơn hàng (khách) · IV.2.2 Danh sách đơn hàng · IV.2.3 Chi tiết đơn, thu tiền tại quầy (Sale)
+import { AlbumBadge } from './AlbumPages.jsx';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, formatTien } from '../api.js';
@@ -230,7 +231,14 @@ export function OrderDetail({ staff = false }) {
               {don.album.map((a) => (
                 <div key={a.IDAlbum} className="phien-row">
                   <div><b>{a.TenAlbum}</b> · {a.SoTrangCamKet} trang · sửa tối đa {a.SoLanSuaToiDa} lần
-                    {a.Deadline && <> · hạn bản nháp {fmtNgay(a.Deadline)}</>}{staff && <> · hậu kỳ: {a.TenHauKy || 'chưa phân công'}</>}</div>
+                    {a.Deadline && <> · hạn bản nháp {fmtNgay(a.Deadline)}</>}{staff && <> · hậu kỳ: {a.TenHauKy || 'chưa phân công'}</>}
+                    {' · '}<AlbumBadge tt={a.TrangThai} /></div>
+                  {staff ? <Link className="btn-ghost small" to={`/quan-tri/album/${a.IDAlbum}`}>Xem album</Link>
+                    : ['ChoDuyet', 'YeuCauSua', 'DaDuyet', 'DaXuatFile'].includes(a.TrangThai) && (
+                      <Link className={a.TrangThai === 'ChoDuyet' ? 'btn small' : 'btn-ghost small'} to={`/don-cua-toi/${don.IDDonHang}/album/${a.IDAlbum}`}>
+                        {a.TrangThai === 'ChoDuyet' ? 'Xem & duyệt album →' : 'Xem album'}
+                      </Link>
+                    )}
                 </div>
               ))}
             </div>

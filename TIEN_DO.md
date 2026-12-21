@@ -59,10 +59,18 @@ Ghi chú: báo cáo dự kiến MinIO; bản demo dùng kho lưu trữ cục b�
 - [x] Kiểm thử thêm 8 ca trong `tests/xl13.test.mjs` (tổng 151 ca)
 - Ghi chú cho báo cáo: Bảng 2.15 mục 4 (giờ hoạt động 08:00–21:00) cần bổ sung "ngoại cảnh đến 23:00"
 
-## Đợt 4 – Album, ghim nhận xét, duyệt
-- Phân công hậu kỳ + Deadline
-- XL17 Tải bản nháp (v1, v2…), checklist ghim
-- XL18 Xem album lật trang 2D, ghim nhận xét theo tọa độ 0–1, duyệt từng album, hết lượt sửa
+## Đợt 4 – Album, ghim nhận xét, duyệt ✅ (đã kiểm thử 21/12/2026)
+- [x] XL12 bước 8 – Phân công hậu kỳ (Quản lý): danh sách album, khối lượng việc của từng hậu kỳ, giao / giao lại (giữ Deadline và bản nháp), thông báo
+- [x] Album được giao (Hậu kỳ): thống kê cần làm / yêu cầu sửa / sắp quá hạn / chờ duyệt; thẻ album kèm hạn bản nháp đầu, phiên bản, số ghim mở
+- [x] XL17 – Tải bản nháp: đường dẫn ký như ảnh gốc, đúng số trang cam kết, chỉ JPEG, tạo bản xem có watermark; v1, v2…;
+      check-list ghim (Đã xử lý / Không thể xử lý + lý do) bắt buộc trước khi tải bản sửa; ảnh khách chọn + ghi chú + tải ảnh gốc
+- [x] Chế độ demo: nút "Dàn trang mẫu tự động" tạo trang layout từ ảnh khách đã chọn (thay cho file thiết kế thật)
+- [x] XL18 – Khách: album lật trang 2D (bìa + trang đôi, phím ← →, dải thu nhỏ), bấm lên trang để ghim (tọa độ 0–1), xóa ghim của mình,
+      gửi yêu cầu sửa (hiện số lượt còn lại, hết lượt → gợi ý mua thêm), duyệt; xem bản cũ (chỉ đọc) và lý do ghim không xử lý được
+- [x] Trạng thái đơn: Đang hậu kỳ ⇄ Chờ duyệt layout; mọi album đã duyệt → Chờ tất toán + thông báo số tiền còn lại
+- [x] Khóa dòng Album khi gửi yêu cầu sửa / duyệt (hai thành viên gửi cùng lúc chỉ tính lần đầu); thao tác trên bản cũ bị từ chối
+- [x] Dữ liệu mẫu: đơn 00008 album chờ phân công · 00009 bản v1 chờ khách duyệt (khach@) · 00010 khách yêu cầu sửa 3 ghim (hauky@)
+- [x] Kiểm thử: `tests/dot4.test.mjs` 47 ca (tổng 198 ca qua `npm run test:api`)
 
 ## Đợt 5 – Hoàn tất
 - XL10 Hủy đơn (hoàn cọc 100% / 50% / 0% theo số ngày trước buổi chụp), hoàn tiền, đóng đơn bỏ ngang

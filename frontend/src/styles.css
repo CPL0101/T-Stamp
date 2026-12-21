@@ -421,3 +421,94 @@ table.clickable tbody tr:hover td { background: var(--cream); }
 .doi-lich h4 { margin: 0 0 8px; }
 .slot.warn { border-color: #d89a2b; box-shadow: inset 0 0 0 1px #d89a2b; }
 .pre-line { white-space: pre-line; }
+
+/* ===================== Đợt 4: album ===================== */
+.al-st { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; background: #eee; color: #555; vertical-align: middle; }
+.al-ChoPhanCong { background: var(--warn-bg); color: #9a6a12; }
+.al-DangThietKe { background: #e8eef8; color: #3b5a8a; }
+.al-ChoDuyet { background: #f3e9fb; color: #7a3fa3; }
+.al-YeuCauSua { background: var(--err-bg); color: var(--err); }
+.al-DaDuyet, .al-DaXuatFile { background: var(--ok-bg); color: var(--ok); }
+.han-tre { color: var(--err); font-weight: 600; }
+.han-gan { color: #b07a12; font-weight: 600; }
+.badge.warn { background: var(--warn-bg); color: #9a6a12; }
+.badge.ok { background: var(--ok-bg); color: var(--ok); }
+.link-btn { border: 0; background: none; padding: 0; color: var(--gold); cursor: pointer; font: inherit; font-size: 13px; text-decoration: underline; }
+.link-btn.danger { color: var(--err); }
+
+/* Album lật trang */
+.flipbook { user-select: none; }
+.fb-stage { display: flex; align-items: center; gap: 10px; perspective: 1800px; }
+.fb-nav { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 24px; line-height: 1; cursor: pointer; color: var(--ink); }
+.fb-nav:disabled { opacity: .3; cursor: default; }
+.fb-spread { flex: 1; display: grid; grid-template-columns: 1fr 1fr; background: #3a332a; padding: 14px; border-radius: 6px; box-shadow: 0 14px 30px rgba(0,0,0,.25); transform-origin: center; }
+.fb-spread.single { background: transparent; box-shadow: none; }
+.fb-spread.single .fb-page { grid-column: 2; }
+.fb-spread.single .fb-page { box-shadow: 0 14px 30px rgba(0,0,0,.25); }
+.fb-next { animation: lat-toi .5s ease; }
+.fb-prev { animation: lat-lui .5s ease; }
+@keyframes lat-toi { from { transform: rotateY(-14deg) translateX(30px); opacity: .3; } to { transform: none; opacity: 1; } }
+@keyframes lat-lui { from { transform: rotateY(14deg) translateX(-30px); opacity: .3; } to { transform: none; opacity: 1; } }
+.fb-page { position: relative; background: #fff; aspect-ratio: 1; overflow: visible; }
+.fb-page + .fb-page { box-shadow: inset 12px 0 18px -12px rgba(0,0,0,.45); }
+.fb-page img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.fb-page.can-pin { cursor: crosshair; }
+.fb-no { position: absolute; bottom: 6px; left: 50%; transform: translateX(-50%); font-size: 11px; color: #fff; background: rgba(0,0,0,.45); padding: 1px 7px; border-radius: 999px; }
+.fb-strip { display: flex; gap: 8px; overflow-x: auto; padding: 12px 2px 4px; }
+.fb-strip button { flex: none; border: 2px solid transparent; background: none; padding: 2px; border-radius: 6px; cursor: pointer; display: flex; flex-wrap: wrap; width: 92px; justify-content: center; }
+.fb-strip button.on { border-color: var(--gold); }
+.fb-strip img { width: 42px; height: 42px; object-fit: cover; }
+.fb-strip small { width: 100%; font-size: 11px; color: var(--muted); }
+
+.pin { position: absolute; transform: translate(-50%, -50%); width: 26px; height: 26px; border-radius: 50%; border: 2px solid #fff; color: #fff; font-size: 12px; font-weight: 700; display: grid; place-items: center; box-shadow: 0 2px 6px rgba(0,0,0,.4); cursor: pointer; padding: 0; z-index: 2; }
+.pin.static { position: static; transform: none; flex: none; cursor: default; }
+.pin-Mo { background: var(--err); }
+.pin-DaXuLy { background: var(--ok); }
+.pin-KhongTheXuLy { background: #7d7468; }
+.pin-new { background: var(--gold); }
+.pin.on { outline: 3px solid var(--gold-2); transform: translate(-50%, -50%) scale(1.25); }
+.pin-form { position: absolute; z-index: 5; width: 260px; background: #fff; border-radius: 10px; padding: 10px; box-shadow: var(--shadow), 0 10px 30px rgba(0,0,0,.25); cursor: default; margin: 18px 0 0 -10px; }
+.pin-form textarea { width: 100%; box-sizing: border-box; font: inherit; border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+
+.album-layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+@media (max-width: 1000px) { .album-layout { grid-template-columns: 1fr; } }
+.album-side h3 { margin-top: 0; }
+.album-actions { display: grid; gap: 10px; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.pb-select { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.ghim-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.ghim-list li { display: flex; gap: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+.ghim-list li.on { border-color: var(--gold); background: var(--cream); }
+.ghim-list p { margin: 4px 0; }
+.ghim-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gh-st { font-size: 11px; font-weight: 600; padding: 1px 8px; border-radius: 999px; }
+.gh-Mo { background: var(--err-bg); color: var(--err); }
+.gh-DaXuLy { background: var(--ok-bg); color: var(--ok); }
+.gh-KhongTheXuLy { background: #eee; color: #555; }
+.ly-do { font-style: italic; color: var(--ink-2); }
+.prev-pins { margin-top: 14px; }
+.prev-pins summary { cursor: pointer; font-weight: 600; margin-bottom: 8px; }
+
+.hk-load { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.card.mini { padding: 12px 16px; display: grid; gap: 2px; min-width: 180px; }
+.stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.card.stat { display: grid; gap: 2px; padding: 14px 18px; }
+.card.stat b { font-size: 26px; font-family: var(--serif); }
+.card.stat span { color: var(--muted); font-size: 13px; }
+.card.stat.warn { background: var(--warn-bg); }
+.album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+.album-card { display: block; color: inherit; text-decoration: none; border-left: 4px solid var(--line); transition: transform .15s; }
+.album-card:hover { transform: translateY(-2px); }
+.album-card h3 { margin: 8px 0 2px; }
+.album-card p { margin: 4px 0; font-size: 14px; }
+.al-card-YeuCauSua { border-left-color: var(--err); }
+.al-card-DangThietKe { border-left-color: #3b5a8a; }
+.al-card-ChoDuyet { border-left-color: #7a3fa3; }
+.al-card-DaDuyet { border-left-color: var(--ok); }
+.file-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.file-chips span { font-size: 12px; background: var(--cream); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px; }
+.chosen-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.chosen-grid figure { margin: 0; }
+.chosen-grid img { width: 100%; aspect-ratio: 3/2; object-fit: cover; border-radius: 8px; }
+.chosen-grid figcaption { display: grid; gap: 2px; font-size: 12px; margin-top: 4px; }
+.chosen-grid .ghi-chu { color: var(--err); font-style: italic; }
+.chosen-grid a { color: var(--gold); }
