@@ -143,10 +143,51 @@ export function OrderDetail({ staff = false }) {
                   <div className="muted">
                     {b.PhanCong.length ? b.PhanCong.map((p) => `${p.hoTen} (${p.vaiTro === 'ThoChinh' ? 'thợ chính' : 'thợ phụ'})`).join(', ') : 'Chưa phân công nhiếp ảnh viên'}
                   </div>
+                  {staff && b.GhiChuPhatSinh && <div className="muted">Ghi chú phát sinh: {b.GhiChuPhatSinh}</div>}
                 </div>
               </div>
             ))}
           </div>
+          {(don.soAnh > 0 || don.phienChonAnh.length > 0) && (
+            <div className="card">
+              <h3>Ảnh & album</h3>
+              <p>{don.soAnh} ảnh đã chụp{don.phienChonAnh.length > 0 && ' · bản preview có watermark để chọn'}</p>
+              {don.phienChonAnh.map((p) => {
+                const cuaToi = user.vaiTro === 'KhachHang' && p.IDKhachHang === user.idKhachHang;
+                return (
+                  <div key={p.IDPhienChon} className="phien-row">
+                    <div>
+                      <b>{p.HoTen}</b> · đã chọn {p.SoDaChon}/{p.SoAnhDuocChon} ảnh ·{' '}
+                      <span className={`pp-st ${p.TrangThai === 'DaChot' ? 'pp-DaDuyet' : 'pp-ChoDuyet'}`}>{{ DangChon: 'Đang chọn', DaChot: 'Đã chốt', MoLai: 'Mở lại' }[p.TrangThai]}</span>
+                      {p.ThoiGianChot && p.TrangThai === 'DaChot' && <small className="muted"> lúc {fmtNgayGio(p.ThoiGianChot)}</small>}
+                    </div>
+                    {cuaToi && (
+                      <Link className={p.TrangThai === 'DaChot' ? 'btn-ghost small' : 'btn small'} to={`/don-cua-toi/${don.IDDonHang}/chon-anh`}>
+                        {p.TrangThai === 'DaChot' ? 'Xem ảnh đã chọn' : 'Chọn ảnh →'}
+                      </Link>
+                    )}
+                  </div>
+                );
+              })}
+              {don.album.map((a) => (
+                <div key={a.IDAlbum} className="phien-row">
+                  <div><b>{a.TenAlbum}</b> · {a.SoTrangCamKet} trang · sửa tối đa {a.SoLanSuaToiDa} lần
+                    {a.Deadline && <> · hạn bản nháp {fmtNgay(a.Deadline)}</>}{staff && <> · hậu kỳ: {a.TenHauKy || 'chưa phân công'}</>}</div>
+                </div>
+              ))}
+            </div>
+          )}
+          {staff && don.phuPhi.length > 0 && (
+            <div className="card">
+              <h3>Phụ phí phát sinh</h3>
+              {don.phuPhi.map((p) => (
+                <div key={p.IDPhuPhi} className="phien-row">
+                  <div>{p.LyDo} · <b>{formatTien(p.SoTien)}</b>{p.LyDoTuChoi && <small className="muted"> – {p.LyDoTuChoi}</small>}</div>
+                  <span className={`pp-st pp-${p.TrangThai}`}>{{ ChoDuyet: 'Chờ duyệt', DaDuyet: 'Đã duyệt', TuChoi: 'Từ chối' }[p.TrangThai]}</span>
+                </div>
+              ))}
+            </div>
+          )}
           {staff && (
             <div className="card">
               <h3>Khách hàng</h3>

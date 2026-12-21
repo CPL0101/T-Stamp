@@ -48,6 +48,9 @@ services:
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
       DEMO_MODE: ${DEMO_MODE:-true}
+      STORAGE_DIR: /app/storage/
+    volumes:
+      - anh_data:/app/storage
 
   frontend:
     build: ./frontend
@@ -59,3 +62,4 @@ services:
 
 volumes:
   mysql_data:
+  anh_data:

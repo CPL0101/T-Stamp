@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 // Cấu hình đọc từ biến môi trường (.env hoặc docker-compose.yml)
 const env = process.env;
 // Múi giờ Việt Nam cho mọi phép tính ngày giờ (giờ hoạt động 08:00–21:00, hạn giữ chỗ…)
@@ -28,6 +29,16 @@ export const config = {
   gatewaySecret: env.GATEWAY_SECRET || 'tstamp-cong-thanh-toan-gia-lap',
   // Chế độ demo: bật nút "Đổi vai trò nhanh" và trả mã OTP giả lập về giao diện
   demoMode: (env.DEMO_MODE || 'true') === 'true',
+  // Kho lưu trữ ảnh: thư mục trên máy chủ, truy cập qua đường dẫn có chữ ký và thời hạn
+  // (mô phỏng pre-signed URL của dịch vụ lưu trữ đám mây kiểu S3)
+  storage: {
+    // mỗi CSDL một thư mục riêng (CSDL kiểm thử không đụng tới ảnh của CSDL demo)
+    dir: env.STORAGE_DIR || fileURLToPath(new URL(`../storage/${env.DB_NAME || 'tstamp'}/`, import.meta.url)),
+    secret: env.STORAGE_SECRET || env.JWT_SECRET || 'tstamp-storage-secret',
+    hanXemPhut: 60,
+    hanTaiLenPhut: 15,
+    dungLuongToiDaMB: 30,
+  },
   // Giờ hoạt động studio (dùng ở các đợt sau)
   gioMoCua: 8,
   gioDongCua: 21,

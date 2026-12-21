@@ -23,10 +23,10 @@ r = await call('GET', '/nhan-vien', null, tSale); check('sale forbidden on staff
 r = await call('GET', '/nhan-vien'); check('no token 401', r.s === 401, r);
 
 // lock after 5 wrong
-for (let i = 1; i <= 4; i++) { r = await call('POST', '/auth/dang-nhap', { email: 'khach3@tstamp.test', matKhau: 'sai12345' }); }
+for (let i = 1; i <= 4; i++) { r = await call('POST', '/auth/dang-nhap', { email: 'hauky2@tstamp.test', matKhau: 'sai12345' }); }
 check('4th wrong shows remaining', r.s === 401 && /còn 1 lần/.test(r.d.message), r);
-r = await call('POST', '/auth/dang-nhap', { email: 'khach3@tstamp.test', matKhau: 'sai12345' }); check('5th wrong locks', r.s === 423, r);
-r = await call('POST', '/auth/dang-nhap', { email: 'khach3@tstamp.test', matKhau: PW }); check('locked even with right pw', r.s === 423, r);
+r = await call('POST', '/auth/dang-nhap', { email: 'hauky2@tstamp.test', matKhau: 'sai12345' }); check('5th wrong locks', r.s === 423, r);
+r = await call('POST', '/auth/dang-nhap', { email: 'hauky2@tstamp.test', matKhau: PW }); check('locked even with right pw', r.s === 423, r);
 
 // create staff + activation
 const em = `nv${Date.now()}@example.test`;

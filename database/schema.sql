@@ -202,6 +202,7 @@ CREATE TABLE PhienChonAnh (
   SoAnhDuocChon  INT NOT NULL,
   TrangThai      ENUM('DangChon','DaChot','MoLai') NOT NULL DEFAULT 'DangChon',
   ThoiGianChot   DATETIME NULL,
+  LyDoMoLai      VARCHAR(255) NULL,
   UNIQUE KEY uq_phien (IDDonHang, IDKhachHang),
   CONSTRAINT fk_pca_dh FOREIGN KEY (IDDonHang)   REFERENCES DonHang(IDDonHang),
   CONSTRAINT fk_pca_kh FOREIGN KEY (IDKhachHang) REFERENCES KhachHang(IDKhachHang)

@@ -10,6 +10,9 @@ import ProfilePage from './pages/ProfilePage.jsx';
 import CustomersPage from './pages/CustomersPage.jsx';
 import PackagesPage from './pages/PackagesPage.jsx';
 import DispatchPage from './pages/DispatchPage.jsx';
+import { ShootSchedulePage, UploadPage } from './pages/PhotographerPages.jsx';
+import PhotoSelectPage from './pages/PhotoSelectPage.jsx';
+import ApprovalPage from './pages/ApprovalPage.jsx';
 import Placeholder from './pages/Placeholder.jsx';
 import { MENU_NHAN_VIEN } from './menu.js';
 
@@ -23,6 +26,9 @@ const DA_XONG = {
   '/quan-tri/khach-hang': <CustomersPage />,
   '/quan-tri/goi-dich-vu': <PackagesPage />,
   '/quan-tri/dieu-phoi': <DispatchPage />,
+  '/quan-tri/phe-duyet': <ApprovalPage />,
+  '/quan-tri/lich-chup': <ShootSchedulePage />,
+  '/quan-tri/tai-anh': <UploadPage />,
 };
 
 function GuestOnly({ children }) {
@@ -56,6 +62,7 @@ export default function App() {
         <Route path="/dat-lich" element={K(<BookingPage />)} />
         <Route path="/don-cua-toi" element={K(<OrderList />)} />
         <Route path="/don-cua-toi/:id" element={K(<OrderDetail />)} />
+        <Route path="/don-cua-toi/:id/chon-anh" element={K(<PhotoSelectPage />)} />
         <Route path="/tai-khoan" element={K(<ProfilePage />)} />
       </Route>
 

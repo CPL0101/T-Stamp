@@ -2,6 +2,7 @@
 // XL09: hủy giữ chỗ quá hạn (đơn Chờ cọc quá HanGiuCho chưa đặt cọc => Đã hủy, giải phóng khung giờ)
 import { pool, withTransaction } from '../db.js';
 import { doiTrangThai } from './donHang.js';
+import { thuLaiPreview } from './anh.js';
 
 export async function huyGiuChoQuaHan() {
   const [ds] = await pool.query(`SELECT IDDonHang FROM DonHang WHERE TrangThai = 'ChoCoc' AND HanGiuCho <= NOW()`);
@@ -16,7 +17,10 @@ export async function huyGiuChoQuaHan() {
 }
 
 export function startCron() {
-  const chay = () => huyGiuChoQuaHan().catch((e) => console.error('[cron]', e.message));
+  const chay = () => {
+    huyGiuChoQuaHan().catch((e) => console.error('[cron]', e.message));
+    thuLaiPreview().catch((e) => console.error('[cron] preview', e.message)); // XL15: thử lại ảnh chưa có preview
+  };
   chay();
   setInterval(chay, 60 * 1000);
 }

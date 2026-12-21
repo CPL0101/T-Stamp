@@ -14,6 +14,10 @@ import thanhToanRoutes from './routes/thanhToan.js';
 import congGiaLapRoutes from './routes/congGiaLap.js';
 import dieuPhoiRoutes from './routes/dieuPhoi.js';
 import thongBaoRoutes from './routes/thongBao.js';
+import fileRoutes from './routes/file.js';
+import lichChupRoutes from './routes/lichChup.js';
+import chonAnhRoutes from './routes/chonAnh.js';
+import phuPhiRoutes from './routes/phuPhi.js';
 import { startCron } from './services/cron.js';
 
 const app = express();
@@ -31,6 +35,10 @@ app.use('/api/thanh-toan', thanhToanRoutes);
 app.use('/api/cong-gia-lap', congGiaLapRoutes);
 app.use('/api/dieu-phoi', dieuPhoiRoutes);
 app.use('/api/thong-bao', thongBaoRoutes);
+app.use('/api/file', fileRoutes);
+app.use('/api/lich-chup', lichChupRoutes);
+app.use('/api/chon-anh', chonAnhRoutes);
+app.use('/api/phu-phi', phuPhiRoutes);
 
 app.use('/api', (_req, _res, next) => next(new HttpError(404, 'Không tìm thấy API')));
 
@@ -39,6 +47,7 @@ app.use((err, _req, res, _next) => {
   if (err instanceof HttpError) {
     return res.status(err.status).json({ message: err.message, ...err.extra });
   }
+  if (err.type === 'entity.too.large') return res.status(413).json({ message: 'File hoặc dữ liệu gửi lên quá lớn' });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ message: 'Dữ liệu gửi lên không hợp lệ' });
   console.error(err);
   res.status(500).json({ message: 'Lỗi hệ thống, vui lòng thử lại sau' });

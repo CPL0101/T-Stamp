@@ -109,12 +109,14 @@ export async function seedIfEmpty() {
 // Đợt 3–5 sẽ bổ sung đơn ở các trạng thái Đã chụp → Hoàn thành.
 const pad2 = (n) => String(n).padStart(2, '0');
 const ngayGio = (soNgay, gio, phut = 0) => {
-  const d = new Date(Date.now() + soNgay * 86400000);
+  const d = new Date(Date.now() + Math.trunc(soNgay) * 86400000);
   return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(gio)}:${pad2(phut)}:00`;
 };
 const LUONG = ['ChoCoc', 'DaCoc', 'DaXepLich', 'DaChup', 'DangHauKy', 'ChoDuyetLayout', 'ChoTatToan', 'DangIn', 'HoanThanh'];
 
 async function seedDonHangMau() {
+  const anhCanTao = [];
+  const phienCanTao = [];
   const id = async (conn, sql, p) => (await conn.query(sql, p))[0][0];
   await withTransaction(async (conn) => {
     const kh = async (email) => (await id(conn, `SELECT IDKhachHang, IDNguoiDung FROM KhachHang WHERE Email = ?`, [email]));
@@ -141,14 +143,17 @@ async function seedDonHangMau() {
         const dv = await id(conn, `SELECT * FROM DichVuPhuTro WHERE TenDichVu = ?`, [p.ten]);
         await conn.query(`INSERT INTO ChiTietPhuTro VALUES (?, ?, ?, ?)`, [idDon, dv.IDDichVuPT, p.soLuong, dv.DonGia]);
       }
+      const dsBuoi = [];
       for (const [i, b] of buoi.entries()) {
-        const batDau = ngayGio(b.soNgay, b.gio);
+        const batDau = ngayGio(b.soNgay, b.gio, b.phut || 0);
         const [rb] = await conn.query(
           `INSERT INTO BuoiChup (IDDonHang, IDPhong, DiaDiem, BatDau, KetThuc, PhutDiChuyen, TrangThai, IDQuanLyDieuPhoi)
            VALUES (?, ?, ?, ?, DATE_ADD(?, INTERVAL ? MINUTE), ?, ?, ?)`,
           [idDon, b.phong || null, b.diaDiem || null, batDau, batDau, g.ThoiLuongPhut, b.diChuyen || 0,
-            trangThai === 'DaHuy' ? 'Huy' : phanCong[i] ? 'DaXepLich' : 'ChoXepLich', phanCong[i] ? ql.IDNhanVien : null]
+            b.trangThai || (trangThai === 'DaHuy' ? 'Huy' : phanCong[i] ? 'DaXepLich' : 'ChoXepLich'), phanCong[i] ? ql.IDNhanVien : null]
         );
+        dsBuoi.push(rb.insertId);
+        if (b.ghiChu) await conn.query(`UPDATE BuoiChup SET GhiChuPhatSinh = ? WHERE IDBuoiChup = ?`, [b.ghiChu, rb.insertId]);
         if (phanCong[i]) {
           for (const [j, n] of phanCong[i].entries()) {
             await conn.query(`INSERT INTO PhanCongChup VALUES (?, ?, ?)`, [rb.insertId, n.IDNhanVien, j === 0 ? 'ThoChinh' : 'ThoPhu']);
@@ -185,7 +190,7 @@ async function seedDonHangMau() {
         );
         truoc = tt;
       }
-      return idDon;
+      return { idDon, dsBuoi };
     }
 
     // 1. Cưới tiêu chuẩn – đã cọc qua cổng, đã xếp lịch (phòng B, thợ chính Đức Anh)
@@ -209,5 +214,72 @@ async function seedDonHangMau() {
     // 5. Gia đình – đã hủy do quá hạn giữ chỗ
     await taoDon({ khach: k4, tenGoi: 'Gia đình', trangThai: 'DaHuy', ngayTaoTruoc: 4, lyDoHuy: 'Quá hạn giữ chỗ 30 phút chưa đặt cọc',
       buoi: [{ soNgay: 2, gio: 16 }] });
+
+    // ---- Đợt 3: chụp ảnh, tải ảnh, chọn ảnh ----
+    const sau15 = new Date(Date.now() + 15 * 60000);
+    // 6. Gia đình – buổi chụp HÔM NAY (15 phút nữa), nhiếp ảnh viên có thể bấm "Bắt đầu" ngay để demo XL14/XL15
+    await taoDon({ khach: k3, tenGoi: 'Gia đình', trangThai: 'DaXepLich', ngayTaoTruoc: 5, ghiChu: 'Gia đình 5 người, có bé 3 tuổi',
+      buoi: [{ soNgay: 0, gio: sau15.getHours(), phut: sau15.getMinutes() - (sau15.getMinutes() % 5), phong: 3 }], phanCong: [[na1]],
+      thanhToan: [{ loai: 'Coc', soTien: 1750000, phuongThuc: 'TienMat' }] });
+    // 7. Kỷ yếu cá nhân – đã chụp 3 ngày trước, 24 ảnh, khách đang chọn (đã chọn 5/15), có 1 phụ phí chờ duyệt
+    const g7 = await taoDon({ khach: k1, tenGoi: 'Kỷ yếu cá nhân', trangThai: 'DaChup', ngayTaoTruoc: 10,
+      buoi: [{ soNgay: -3, gio: 9, phong: 3, trangThai: 'HoanThanh', ghiChu: 'Khách đến trễ 30 phút, chụp bù giờ' }], phanCong: [[na1]],
+      thanhToan: [{ loai: 'Coc', soTien: 750000, phuongThuc: 'CongThanhToan' }] });
+    anhCanTao.push({ idBuoi: g7.dsBuoi[0], soAnh: 24, idNhanVien: na1.IDNhanVien, tienTo: 'KYCN' });
+    await conn.query(`INSERT INTO PhuPhi (IDDonHang, IDBuoiChup, LyDo, SoTien) VALUES (?, ?, 'Bù giờ 30 phút do khách đến trễ', 200000)`, [g7.idDon, g7.dsBuoi[0]]);
+    phienCanTao.push({ idDon: g7.idDon, idKhachHang: k1.IDKhachHang, hanMuc: 15, chon: 5, chot: false });
+    // 8. Gia đình – đã chụp 6 ngày trước, khách đã chốt 18/20 ảnh, đơn Đang hậu kỳ, album chờ phân công
+    const g8 = await taoDon({ khach: k2, tenGoi: 'Gia đình', trangThai: 'DangHauKy', ngayTaoTruoc: 14,
+      buoi: [{ soNgay: -6, gio: 15, phong: 1, trangThai: 'HoanThanh' }], phanCong: [[na2]],
+      thanhToan: [{ loai: 'Coc', soTien: 1750000, phuongThuc: 'ChuyenKhoan' }] });
+    anhCanTao.push({ idBuoi: g8.dsBuoi[0], soAnh: 22, idNhanVien: na2.IDNhanVien, tienTo: 'GD' });
+    phienCanTao.push({ idDon: g8.idDon, idKhachHang: k2.IDKhachHang, hanMuc: 20, chon: 18, chot: true });
+    await conn.query(`INSERT INTO Album (IDDonHang, TenAlbum, SoTrangCamKet, SoLanSuaToiDa, Deadline) VALUES (?, 'Album Gia đình', 12, 2, DATE_ADD(CURDATE(), INTERVAL 6 DAY))`, [g8.idDon]);
   });
+
+  // Ảnh mẫu: tạo file JPEG, ghi bản ghi Anh, tạo preview có watermark (ngoài transaction vì tác vụ đọc lại CSDL)
+  const { ghi } = await import('./services/storage.js');
+  const { taoPreview } = await import('./services/anh.js');
+  for (const a of anhCanTao) {
+    const [[b]] = await pool.query(`SELECT IDDonHang FROM BuoiChup WHERE IDBuoiChup = ?`, [a.idBuoi]);
+    for (let i = 1; i <= a.soAnh; i++) {
+      const ten = `${a.tienTo}_${String(i).padStart(4, '0')}.jpg`;
+      const key = `don/${b.IDDonHang}/buoi/${a.idBuoi}/goc/mau-${i}.jpg`;
+      await ghi(key, await anhMau(i));
+      const [r] = await pool.query(`INSERT INTO Anh (IDBuoiChup, TenFile, FileGocKey, IDNguoiUpload, NgayUpload) VALUES (?, ?, ?, ?, DATE_SUB(NOW(), INTERVAL 2 DAY))`,
+        [a.idBuoi, ten, key, a.idNhanVien]);
+      await taoPreview(r.insertId);
+    }
+  }
+  for (const p of phienCanTao) {
+    const [r] = await pool.query(
+      `INSERT INTO PhienChonAnh (IDDonHang, IDKhachHang, SoAnhDuocChon, TrangThai, ThoiGianChot) VALUES (?, ?, ?, ?, ${p.chot ? 'DATE_SUB(NOW(), INTERVAL 1 DAY)' : 'NULL'})`,
+      [p.idDon, p.idKhachHang, p.hanMuc, p.chot ? 'DaChot' : 'DangChon']);
+    const [anh] = await pool.query(
+      `SELECT a.IDAnh FROM Anh a JOIN BuoiChup b ON b.IDBuoiChup = a.IDBuoiChup WHERE b.IDDonHang = ? ORDER BY a.TenFile LIMIT ?`, [p.idDon, p.chon]);
+    for (const [i, { IDAnh }] of anh.entries()) {
+      await pool.query(`INSERT INTO ChiTietChonAnh (IDPhienChon, IDAnh, GhiChu) VALUES (?, ?, ?)`,
+        [r.insertId, IDAnh, i === 0 ? 'Làm sáng da, xóa mụn giúp mình' : null]);
+    }
+  }
+}
+
+// Ảnh mẫu thay cho ảnh chụp thật: nền chuyển màu, vệt sáng bokeh, khung chủ thể (tạo bằng sharp từ SVG)
+const BANG_MAU = [['#f6d5c3', '#b9795b'], ['#c9d9e8', '#4d6e8f'], ['#f2e3b3', '#a3803a'], ['#d8e6d0', '#5f7f56'], ['#ead3e1', '#8c5577'], ['#e4dccf', '#6e6257']];
+async function anhMau(i) {
+  const sharp = (await import('sharp')).default;
+  const [sang, toi] = BANG_MAU[i % BANG_MAU.length];
+  let bokeh = '';
+  for (let k = 0; k < 9; k++) {
+    const x = (i * 137 + k * 211) % 1800, y = (i * 59 + k * 97) % 700, r = 40 + ((i + k) * 23) % 90;
+    bokeh += `<circle cx="${x}" cy="${y}" r="${r}" fill="#fff" fill-opacity="${0.08 + (k % 3) * 0.05}"/>`;
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1200">
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0.6" y2="1"><stop offset="0" stop-color="${sang}"/><stop offset="1" stop-color="${toi}"/></linearGradient></defs>
+    <rect width="1800" height="1200" fill="url(#g)"/>${bokeh}
+    <ellipse cx="${700 + (i % 5) * 80}" cy="560" rx="150" ry="170" fill="#3b2f2a" fill-opacity="0.55"/>
+    <rect x="${560 + (i % 5) * 80}" y="700" width="280" height="500" rx="120" fill="#3b2f2a" fill-opacity="0.55"/>
+    <text x="60" y="90" font-family="Helvetica, Arial, sans-serif" font-size="34" fill="#fff" fill-opacity="0.85">Ảnh mẫu #${i} · dữ liệu demo T-Stamp Studio</text>
+  </svg>`;
+  return sharp(Buffer.from(svg)).jpeg({ quality: 86 }).toBuffer();
 }

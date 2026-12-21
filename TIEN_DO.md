@@ -5,7 +5,7 @@ File này ghi lại đã làm gì và việc tiếp theo, để bất kỳ phiê
 ## Đợt 1 – Nền tảng ✅ (đã chạy thử với MySQL 8.4 cài trên máy – 21/12/2026)
 - [x] Cấu trúc thư mục nộp bài (`01_BaoCao`, `02_SourceCode`, `03_Demo`, `HUONG_DAN_CHAY.md`)
 - [x] `database/schema.sql`: 23 bảng đúng mục III.4 báo cáo + VIEW `V_TaiChinhDonHang`, `V_CongNoDonHang`
-  - Cột bổ sung so với báo cáo: `GoiDichVu.MoTa`, `PhuPhi.LyDoTuChoi`, `GhimNhanXet.NgayTao`, `ThongBao.TieuDe/NoiDung/DaDoc`
+  - Cột bổ sung so với báo cáo: `GoiDichVu.MoTa`, `PhuPhi.LyDoTuChoi`, `GhimNhanXet.NgayTao`, `ThongBao.TieuDe/NoiDung/DaDoc`, `PhienChonAnh.LyDoMoLai`
 - [x] Backend tự tạo CSDL khi khởi động lần đầu và nạp dữ liệu mẫu (`seed.js`)
 - [x] XL01 Đăng nhập: bcrypt, sai 5 lần khóa 15 phút, quên mật khẩu (link 15 phút, dùng một lần)
 - [x] XL23 Đăng ký khách hàng: kiểm tra định dạng, đồng ý NĐ 13/2023, OTP liên kết hồ sơ do Sale tạo hộ
@@ -31,12 +31,18 @@ File này ghi lại đã làm gì và việc tiếp theo, để bất kỳ phiê
 
 Ghi chú cho đợt sau: khoản thu tại quầy trước khi đủ cọc ghi loại `Coc`, sau đó ghi `ConLai`; loại `PhuThu` dành cho phụ phí phát sinh (đợt 3).
 
-## Đợt 3 – Chụp ảnh, tải ảnh, chọn ảnh
-- MinIO trong docker-compose, presigned URL
-- XL14 Lịch chụp của tôi, cập nhật trạng thái buổi chụp; XL25 đề xuất phụ phí + Quản lý duyệt
-- XL15 Tải ảnh JPEG, tự tạo preview có watermark (sharp)
-- XL16 Chọn ảnh online, hạn mức, chốt danh sách, mở lại phiên
-- Seed: ảnh mẫu
+## Đợt 3 – Chụp ảnh, tải ảnh, chọn ảnh ✅ (đã kiểm thử 21/12/2026)
+- [x] Kho ảnh kiểu S3: thư mục `backend/storage/<tên CSDL>/` (Docker: volume `anh_data`), truy cập qua đường dẫn có chữ ký HMAC + thời hạn (mô phỏng pre-signed URL: xem 60 phút, tải lên 15 phút)
+- [x] XL14 Lịch chụp của tôi; Đã xếp lịch → Đang chụp (từ 30 phút trước giờ chụp) → Hoàn thành; ghi chú phát sinh; đề xuất phụ phí (bắt buộc có ghi chú)
+- [x] XL25 Quản lý duyệt / từ chối (bắt buộc lý do) phụ phí; chặn khi đơn Đang in / Hoàn thành / Đã hủy; báo khách và nhiếp ảnh viên
+- [x] XL15 Tải ảnh JPEG (kéo thả, thanh tiến độ): bỏ qua trùng tên, sai định dạng, quá 30 MB; kiểm tra chữ ký file JPEG; tác vụ nền tạo preview 1600 px + ảnh thu nhỏ 480 px có watermark (sharp), lỗi thì thử lại mỗi phút
+- [x] Đơn → "Đã chụp" khi mọi buổi Hoàn thành, mỗi buổi có ảnh và đã có preview; tạo phiên chọn ảnh (hạn mức = ảnh của gói + ảnh mua thêm) cho khách và từng thành viên kỷ yếu
+- [x] XL16 Chọn ảnh online: lưới ảnh, xem lớn + ghi chú cho hậu kỳ, chặn vượt hạn mức, chốt danh sách → tạo album, Deadline = ngày chốt + số ngày hậu kỳ, đơn → "Đang hậu kỳ"; Quản lý mở lại (bắt buộc lý do, chặn khi đã có bản nháp) → đơn quay về "Đã chụp"
+- [x] Trang Phê duyệt (Quản lý): tab Phụ phí, tab Mở lại phiên chọn ảnh
+- [x] Seed: đơn có buổi chụp hôm nay (15 phút sau khi nạp dữ liệu), đơn Kỷ yếu đang chọn ảnh (24 ảnh mẫu, đã chọn 5/15, 1 phụ phí chờ duyệt), đơn Gia đình đã chốt 18/20 ảnh – Đang hậu kỳ
+- [x] Kiểm thử: `tests/dot3.test.mjs` 54 ca (tổng 125 ca qua `npm run test:api`)
+
+Ghi chú: báo cáo dự kiến MinIO; bản demo dùng kho lưu trữ cục bộ có URL ký để chạy được cả khi không có Docker. Chưa làm tải lên chia nhỏ/tải tiếp khi mất mạng (XL15 bước 1).
 
 ## Đợt 4 – Album, ghim nhận xét, duyệt
 - Phân công hậu kỳ + Deadline

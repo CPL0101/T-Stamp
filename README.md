@@ -65,7 +65,7 @@ Mật khẩu chung cho mọi tài khoản demo: **`Tstamp@2026`**
 | Triển khai | Docker Compose (mysql, mailpit, backend, frontend/nginx) |
 
 Các dịch vụ bên ngoài trong báo cáo được thay bằng bản chạy cục bộ để hệ thống hoạt động khép kín, không cần Internet:
-AWS S3 → MinIO, cổng VNPay/MoMo → cổng thanh toán giả lập (có IPN, kiểm tra chữ ký), SMS/Zalo ZNS → thông báo trong ứng dụng, email → Mailpit.
+AWS S3 → kho ảnh cục bộ có đường dẫn ký HMAC + thời hạn (giống pre-signed URL), cổng VNPay/MoMo → cổng thanh toán giả lập (có IPN, kiểm tra chữ ký), SMS/Zalo ZNS → thông báo trong ứng dụng, email → Mailpit.
 
 ## 4. Cấu trúc thư mục
 

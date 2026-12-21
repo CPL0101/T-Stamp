@@ -103,7 +103,16 @@ export async function chiTietDon(idDonHang) {
        LEFT JOIN NhanVien nv ON nv.IDNguoiDung = l.IDNguoiThucHien LEFT JOIN KhachHang kh ON kh.IDNguoiDung = l.IDNguoiThucHien
       WHERE l.IDDonHang = ? ORDER BY l.ThoiGian, l.IDLichSu`, [idDonHang]
   );
+  const [phienChonAnh] = await pool.query(
+    `SELECT p.IDPhienChon, p.IDKhachHang, p.SoAnhDuocChon, p.TrangThai, p.ThoiGianChot, p.LyDoMoLai, kh.HoTen,
+            (SELECT COUNT(*) FROM ChiTietChonAnh c WHERE c.IDPhienChon = p.IDPhienChon) AS SoDaChon
+       FROM PhienChonAnh p JOIN KhachHang kh ON kh.IDKhachHang = p.IDKhachHang WHERE p.IDDonHang = ?`, [idDonHang]);
+  const [[{ soAnh }]] = await pool.query(
+    `SELECT COUNT(*) AS soAnh FROM Anh a JOIN BuoiChup b ON b.IDBuoiChup = a.IDBuoiChup WHERE b.IDDonHang = ? AND a.DaXoaFile = FALSE`, [idDonHang]);
+  const [album] = await pool.query(
+    `SELECT al.IDAlbum, al.TenAlbum, al.TrangThai, al.Deadline, al.SoTrangCamKet, al.SoLanSuaToiDa, al.SoLanSuaDaDung, n.HoTen AS TenHauKy
+       FROM Album al LEFT JOIN NhanVien n ON n.IDNhanVien = al.IDNhanVienHauKy WHERE al.IDDonHang = ?`, [idDonHang]);
   const tien = await congNo(null, idDonHang);
   const coc = Math.round((tien.tongGiaTri * dh.PhanTramCoc) / 100 / 1000) * 1000;
-  return { ...dh, phuTro, buoiChup, thanhToan, phuPhi, lichSu, taiChinh: { ...tien, tienCoc: coc } };
+  return { ...dh, phuTro, buoiChup, thanhToan, phuPhi, lichSu, phienChonAnh, soAnh: Number(soAnh), album, taiChinh: { ...tien, tienCoc: coc } };
 }
