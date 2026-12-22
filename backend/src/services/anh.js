@@ -83,7 +83,7 @@ export async function hanMucAnh(conn, idDonHang) {
 
 /**
  * XL14 bước 5 / XL15 bước 4–5: nếu mọi buổi chụp (không tính buổi hủy) đã Hoàn thành, mỗi buổi có ít nhất
- * một ảnh và mọi ảnh đã có preview thì đơn Đã xếp lịch → Đã chụp, tạo phiên chọn ảnh cho khách đứng tên
+ * một ảnh, mọi ảnh đã có preview và nhiếp ảnh viên đã bấm "Gửi ảnh cho khách" (NgayGuiAnh) thì đơn Đã xếp lịch → Đã chụp, tạo phiên chọn ảnh cho khách đứng tên
  * (và từng thành viên kỷ yếu tập thể), gửi thông báo mời chọn ảnh.
  */
 export async function kiemTraDaChup(idDonHang, idNguoiThucHien = null) {
@@ -91,11 +91,11 @@ export async function kiemTraDaChup(idDonHang, idNguoiThucHien = null) {
     const [[dh]] = await conn.query(`SELECT IDDonHang, MaDonHang, IDKhachHang, TrangThai FROM DonHang WHERE IDDonHang = ? FOR UPDATE`, [idDonHang]);
     if (!dh || dh.TrangThai !== 'DaXepLich') return false;
     const [buoi] = await conn.query(
-      `SELECT b.IDBuoiChup, b.TrangThai,
+      `SELECT b.IDBuoiChup, b.TrangThai, b.NgayGuiAnh,
               (SELECT COUNT(*) FROM Anh a WHERE a.IDBuoiChup = b.IDBuoiChup AND a.DaXoaFile = FALSE) AS SoAnh,
               (SELECT COUNT(*) FROM Anh a WHERE a.IDBuoiChup = b.IDBuoiChup AND a.DaXoaFile = FALSE AND a.FilePreviewKey IS NULL) AS ChuaPreview
          FROM BuoiChup b WHERE b.IDDonHang = ? AND b.TrangThai <> 'Huy'`, [idDonHang]);
-    if (!buoi.length || !buoi.every((b) => b.TrangThai === 'HoanThanh' && b.SoAnh > 0 && Number(b.ChuaPreview) === 0)) return false;
+    if (!buoi.length || !buoi.every((b) => b.TrangThai === 'HoanThanh' && b.NgayGuiAnh && b.SoAnh > 0 && Number(b.ChuaPreview) === 0)) return false;
 
     await doiTrangThai(conn, idDonHang, 'DaChup', idNguoiThucHien, { tuTrangThai: ['DaXepLich'] });
     const hanMuc = await hanMucAnh(conn, idDonHang);

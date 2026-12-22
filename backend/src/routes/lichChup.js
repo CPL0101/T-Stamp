@@ -74,12 +74,9 @@ router.patch('/:id/trang-thai', asyncHandler(async (req, res) => {
       [trangThai, ghiChuPhatSinh?.trim() || null, b.IDBuoiChup]);
     return b;
   });
-  let daChup = false;
-  if (trangThai === 'HoanThanh') daChup = await kiemTraDaChup(b.IDDonHang, req.user.id);
   res.json({
-    message: trangThai === 'DangChup' ? 'Đã bắt đầu buổi chụp' : daChup ? 'Buổi chụp hoàn thành. Đơn chuyển "Đã chụp", khách được mời chọn ảnh.'
-      : 'Buổi chụp hoàn thành. Đơn sẽ chuyển "Đã chụp" khi mọi buổi đã hoàn thành và đã tải ảnh.',
-    daChup,
+    message: trangThai === 'DangChup' ? 'Đã bắt đầu buổi chụp'
+      : `Buổi chụp ${b.MaDonHang} hoàn thành. Tải ảnh lên, kiểm tra lại rồi bấm "Gửi ảnh cho khách".`,
   });
 }));
 
@@ -111,28 +108,44 @@ router.post('/:id/phu-phi', asyncHandler(async (req, res) => {
 }));
 
 // ---------------------------------------------------------------- XL15: tải ảnh lên
+// Sửa được bộ ảnh (thêm, xóa) từ lúc chụp cho đến khi khách chốt danh sách
+const DON_SUA_ANH = ['DaXepLich', 'DaChup'];
 const laJpeg = (ten, loai) => /\.jpe?g$/i.test(ten) && (!loai || loai === 'image/jpeg');
 
 function kiemTraCoTheTaiLen(b) {
   if (!['DangChup', 'HoanThanh'].includes(b.TrangThai)) throw new HttpError(409, 'Chỉ tải ảnh lên khi buổi chụp ở trạng thái "Đang chụp" hoặc "Hoàn thành"');
-  if (b.TrangThaiDon !== 'DaXepLich') throw new HttpError(409, 'Đơn đã sang bước chọn ảnh, không tải thêm ảnh được');
+  if (!DON_SUA_ANH.includes(b.TrangThaiDon)) {
+    throw new HttpError(409, b.TrangThaiDon === 'DangHauKy'
+      ? 'Khách đã chốt danh sách ảnh. Cần sửa bộ ảnh thì nhờ Quản lý mở lại phiên chọn ảnh (trang Phê duyệt).'
+      : 'Đơn đã qua bước chọn ảnh, không sửa bộ ảnh được nữa');
+  }
+}
+
+// Bộ ảnh đang ở bước khách chọn mà studio thay đổi: báo cho những khách chưa chốt danh sách
+async function baoKhachDangChon(conn, b, { moc, tieuDe, noiDung, chiPhien }) {
+  const [ds] = await conn.query(`SELECT IDPhienChon, IDKhachHang FROM PhienChonAnh WHERE IDDonHang = ? AND TrangThai <> 'DaChot'`, [b.IDDonHang]);
+  for (const p of ds) {
+    if (chiPhien && !chiPhien.has(p.IDPhienChon)) continue;
+    await guiThongBao(conn, { idKhachHang: p.IDKhachHang, idDonHang: b.IDDonHang, loai: 'DoiTrangThai', moc, tieuDe, noiDung });
+  }
 }
 
 router.get('/:id/anh', asyncHandler(async (req, res) => {
   const b = await buoiCuaToi(pool, req.params.id, req.user.idNhanVien);
   const [anh] = await pool.query(
     `SELECT a.IDAnh, a.TenFile, a.FilePreviewKey, a.FileGocKey, a.NgayUpload, n.HoTen AS NguoiTai
+            , (SELECT COUNT(*) FROM ChiTietChonAnh c WHERE c.IDAnh = a.IDAnh) AS SoKhachChon
        FROM Anh a JOIN NhanVien n ON n.IDNhanVien = a.IDNguoiUpload
       WHERE a.IDBuoiChup = ? AND a.DaXoaFile = FALSE ORDER BY a.TenFile`, [b.IDBuoiChup]);
   res.json({
-    buoi: { IDBuoiChup: b.IDBuoiChup, TrangThai: b.TrangThai, MaDonHang: b.MaDonHang, TrangThaiDon: b.TrangThaiDon, BatDau: b.BatDau },
+    buoi: { IDBuoiChup: b.IDBuoiChup, TrangThai: b.TrangThai, MaDonHang: b.MaDonHang, TrangThaiDon: b.TrangThaiDon, BatDau: b.BatDau, NgayGuiAnh: b.NgayGuiAnh },
     anh: anh.map((a) => ({
       IDAnh: a.IDAnh, TenFile: a.TenFile, NgayUpload: a.NgayUpload, NguoiTai: a.NguoiTai,
-      dangXuLy: !a.FilePreviewKey,
+      dangXuLy: !a.FilePreviewKey, khachDaChon: Number(a.SoKhachChon) > 0,
       thumb: urlXem(keyThumb(a.FilePreviewKey)), preview: urlXem(a.FilePreviewKey),
       goc: urlXem(a.FileGocKey, 15, a.TenFile),
     })),
-    coTheTaiLen: ['DangChup', 'HoanThanh'].includes(b.TrangThai) && b.TrangThaiDon === 'DaXepLich',
+    coTheTaiLen: ['DangChup', 'HoanThanh'].includes(b.TrangThai) && DON_SUA_ANH.includes(b.TrangThaiDon),
   });
 }));
 
@@ -175,24 +188,78 @@ router.post('/:id/anh/xac-nhan', asyncHandler(async (req, res) => {
     if (trung) { await xoa(key); throw new HttpError(409, `"${ten}" trùng tên với ảnh đã có`); }
     const [ins] = await conn.query(`INSERT INTO Anh (IDBuoiChup, TenFile, FileGocKey, IDNguoiUpload) VALUES (?, ?, ?, ?)`,
       [b.IDBuoiChup, ten, key, req.user.idNhanVien]);
+    if (b.TrangThaiDon === 'DaChup') { // gộp thông báo: tối đa một tin mỗi giờ cho cả loạt ảnh
+      await baoKhachDangChon(conn, b, {
+        moc: `${b.IDDonHang}:themanh:${Math.floor(Date.now() / 3600000)}`,
+        tieuDe: `Đơn ${b.MaDonHang} có thêm ảnh mới`, noiDung: 'Nhiếp ảnh viên vừa bổ sung ảnh. Mời bạn xem thêm trước khi chốt danh sách.',
+      });
+    }
     return ins.insertId;
   });
   xepHangPreview(r);
   res.status(201).json({ idAnh: r, message: 'Đã lưu ảnh, đang tạo bản preview' });
 }));
 
-// Xóa ảnh tải nhầm (chỉ khi đơn chưa sang bước chọn ảnh)
-router.delete('/:id/anh/:idAnh', asyncHandler(async (req, res) => {
-  const a = await withTransaction(async (conn) => {
+// Xóa ảnh lỗi, ảnh tải nhầm (một hoặc nhiều ảnh) – được phép cho đến khi khách chốt danh sách.
+// Ảnh khách đã chọn chỉ bị xóa khi người dùng xác nhận; khách nhận thông báo và được trả lại lượt chọn.
+async function xoaNhieuAnh(req, ids, xacNhan) {
+  ids = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter(Number.isInteger))].slice(0, 500);
+  if (!ids.length) throw new HttpError(400, 'Chưa chọn ảnh nào để xóa');
+  const { b, ds } = await withTransaction(async (conn) => {
     const b = await buoiCuaToi(conn, req.params.id, req.user.idNhanVien, true);
     kiemTraCoTheTaiLen(b);
-    const [[a]] = await conn.query(`SELECT * FROM Anh WHERE IDAnh = ? AND IDBuoiChup = ? AND DaXoaFile = FALSE`, [req.params.idAnh, b.IDBuoiChup]);
-    if (!a) throw new HttpError(404, 'Không tìm thấy ảnh');
-    await conn.query(`DELETE FROM Anh WHERE IDAnh = ?`, [a.IDAnh]);
-    return a;
+    const [ds] = await conn.query(`SELECT * FROM Anh WHERE IDAnh IN (?) AND IDBuoiChup = ? AND DaXoaFile = FALSE`, [ids, b.IDBuoiChup]);
+    if (ds.length !== ids.length) throw new HttpError(404, 'Không tìm thấy ảnh');
+    if (b.TrangThaiDon === 'DaChup') {
+      const [[{ n }]] = await conn.query(`SELECT COUNT(*) AS n FROM Anh WHERE IDBuoiChup = ? AND DaXoaFile = FALSE`, [b.IDBuoiChup]);
+      if (Number(n) <= ds.length) throw new HttpError(409, 'Khách đang chọn ảnh nên buổi chụp phải còn ít nhất một ảnh. Tải ảnh thay thế lên trước rồi hãy xóa.');
+      const [chon] = await conn.query(
+        `SELECT c.IDAnh, p.IDPhienChon, p.TrangThai FROM ChiTietChonAnh c JOIN PhienChonAnh p ON p.IDPhienChon = c.IDPhienChon WHERE c.IDAnh IN (?) FOR UPDATE`, [ids]);
+      if (chon.some((c) => c.TrangThai === 'DaChot')) throw new HttpError(409, 'Có ảnh nằm trong danh sách khách đã chốt, không xóa được');
+      const soAnhDaChon = new Set(chon.map((c) => c.IDAnh)).size;
+      if (soAnhDaChon && !xacNhan) throw new HttpError(409, `Khách đã chọn ${soAnhDaChon} trong số ảnh này`, { canXacNhan: true, soAnhDaChon });
+      if (soAnhDaChon) {
+        await conn.query(`DELETE FROM ChiTietChonAnh WHERE IDAnh IN (?)`, [ids]);
+        await baoKhachDangChon(conn, b, {
+          chiPhien: new Set(chon.map((c) => c.IDPhienChon)), moc: `${b.IDDonHang}:xoaanh:${Date.now()}`,
+          tieuDe: `Đơn ${b.MaDonHang}: ảnh bạn chọn đã được gỡ`,
+          noiDung: `Studio gỡ ảnh lỗi: ${ds.filter((a) => chon.some((c) => c.IDAnh === a.IDAnh)).map((a) => a.TenFile).slice(0, 5).join(', ')}${soAnhDaChon > 5 ? '…' : ''}. Bạn được chọn ảnh khác thay thế.`,
+        });
+      }
+    }
+    await conn.query(`DELETE FROM Anh WHERE IDAnh IN (?)`, [ids]);
+    return { b, ds };
   });
-  await Promise.all([xoa(a.FileGocKey), xoa(a.FilePreviewKey), xoa(keyThumb(a.FilePreviewKey))]);
+  await Promise.all(ds.flatMap((a) => [xoa(a.FileGocKey), xoa(a.FilePreviewKey), xoa(keyThumb(a.FilePreviewKey))]));
+  if (b.NgayGuiAnh) await kiemTraDaChup(b.IDDonHang, req.user.id); // ảnh vừa xóa có thể là ảnh cuối cùng còn chờ preview
+  return ds;
+}
+router.delete('/:id/anh/:idAnh', asyncHandler(async (req, res) => {
+  const [a] = await xoaNhieuAnh(req, [req.params.idAnh], req.query.xacNhan === '1');
   res.json({ message: `Đã xóa ${a.TenFile}` });
+}));
+router.post('/:id/anh/xoa', asyncHandler(async (req, res) => {
+  const ds = await xoaNhieuAnh(req, req.body.ids, req.body.xacNhan === true);
+  res.json({ message: `Đã xóa ${ds.length} ảnh` });
+}));
+
+// Bước cuối: nhiếp ảnh viên đã kiểm tra bộ ảnh và gửi cho khách chọn
+router.post('/:id/gui-anh', asyncHandler(async (req, res) => {
+  const b = await withTransaction(async (conn) => {
+    const b = await buoiCuaToi(conn, req.params.id, req.user.idNhanVien, true);
+    if (b.TrangThai !== 'HoanThanh') throw new HttpError(409, 'Hãy bấm "Hoàn thành" buổi chụp trước khi gửi ảnh cho khách');
+    if (b.NgayGuiAnh || b.TrangThaiDon !== 'DaXepLich') throw new HttpError(409, 'Ảnh của buổi chụp này đã được gửi');
+    const [[{ n }]] = await conn.query(`SELECT COUNT(*) AS n FROM Anh WHERE IDBuoiChup = ? AND DaXoaFile = FALSE`, [b.IDBuoiChup]);
+    if (!Number(n)) throw new HttpError(400, 'Buổi chụp chưa có ảnh nào để gửi');
+    await conn.query(`UPDATE BuoiChup SET NgayGuiAnh = NOW() WHERE IDBuoiChup = ?`, [b.IDBuoiChup]);
+    return b;
+  });
+  const daChup = await kiemTraDaChup(b.IDDonHang, req.user.id);
+  res.json({
+    daChup,
+    message: daChup ? 'Đã gửi ảnh. Khách được mời vào chọn ảnh.'
+      : 'Đã xác nhận bộ ảnh. Khách sẽ được mời chọn ảnh khi ảnh xử lý xong và mọi buổi chụp của đơn đã gửi ảnh.',
+  });
 }));
 
 export default router;

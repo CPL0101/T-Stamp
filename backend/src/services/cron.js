@@ -34,6 +34,15 @@ export async function nhacTuDong() {
         tieuDe: `Lịch chụp ngày mai – đơn ${b.MaDonHang}`, noiDung: `Buổi chụp lúc ${gio} tại ${b.DiaDiem || 'studio'}.` });
     }
   }
+  // Buổi chụp xong quá 24 giờ mà chưa gửi ảnh cho khách: nhắc ekip một lần (đơn đang dừng chờ bước này)
+  const [chuaGui] = await pool.query(
+    `SELECT b.IDBuoiChup, d.IDDonHang, d.MaDonHang, pc.IDNhanVien FROM BuoiChup b JOIN DonHang d ON d.IDDonHang = b.IDDonHang
+       JOIN PhanCongChup pc ON pc.IDBuoiChup = b.IDBuoiChup
+      WHERE b.TrangThai = 'HoanThanh' AND b.NgayGuiAnh IS NULL AND d.TrangThai = 'DaXepLich' AND b.KetThuc < DATE_SUB(NOW(), INTERVAL 24 HOUR)`);
+  for (const b of chuaGui) {
+    await guiThongBao(pool, { idNhanVien: b.IDNhanVien, idDonHang: b.IDDonHang, loai: 'GiaoViec', moc: `GA${b.IDBuoiChup}`,
+      tieuDe: `Chưa gửi ảnh cho khách – đơn ${b.MaDonHang}`, noiDung: 'Buổi chụp đã xong hơn 24 giờ. Vào "Tải ảnh lên", kiểm tra bộ ảnh rồi bấm "Gửi ảnh cho khách".' });
+  }
   // Nhắc theo bước đơn: mỗi 3 ngày khách chưa thao tác thì nhắc một lần, tối đa 3 lần (ngày 3, 6, 9);
   // sau đó Sale chăm sóc thủ công, quá 30 ngày sau lần nhắc cuối Quản lý được đóng đơn bỏ ngang (XL10)
   const buoc = [

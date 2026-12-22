@@ -50,12 +50,21 @@ async function ensureSchema(conn) {
 
 // CSDL đã tạo từ phiên bản trước: bổ sung cột mới (không mất dữ liệu)
 async function nangCapSchema(conn) {
-  const [[{ n }]] = await conn.query(
-    `SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = ? AND table_name = 'DonHang' AND column_name = 'HinhThucNhan'`,
-    [config.db.database]);
-  if (Number(n)) return;
-  await conn.query(`ALTER TABLE \`${config.db.database}\`.DonHang ADD COLUMN HinhThucNhan ENUM('InAlbum','FileSo') NOT NULL DEFAULT 'InAlbum'`);
-  console.log('[db] Đã bổ sung cột DonHang.HinhThucNhan');
+  const db = `\`${config.db.database}\``;
+  const coCot = async (bang, cot) => Number((await conn.query(
+    `SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = ? AND table_name = ? AND column_name = ?`,
+    [config.db.database, bang, cot]))[0][0].n) > 0;
+  if (!(await coCot('DonHang', 'HinhThucNhan'))) {
+    await conn.query(`ALTER TABLE ${db}.DonHang ADD COLUMN HinhThucNhan ENUM('InAlbum','FileSo') NOT NULL DEFAULT 'InAlbum'`);
+    console.log('[db] Đã bổ sung cột DonHang.HinhThucNhan');
+  }
+  if (!(await coCot('BuoiChup', 'NgayGuiAnh'))) {
+    await conn.query(`ALTER TABLE ${db}.BuoiChup ADD COLUMN NgayGuiAnh DATETIME NULL`);
+    // Đơn đã qua bước chụp từ trước: coi như ảnh đã được gửi cho khách
+    await conn.query(`UPDATE ${db}.BuoiChup b JOIN ${db}.DonHang d ON d.IDDonHang = b.IDDonHang SET b.NgayGuiAnh = b.KetThuc
+                       WHERE b.TrangThai = 'HoanThanh' AND d.TrangThai NOT IN ('ChoCoc', 'DaCoc', 'DaXepLich')`);
+    console.log('[db] Đã bổ sung cột BuoiChup.NgayGuiAnh');
+  }
 }
 
 export async function initDb() {

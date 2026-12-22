@@ -34,7 +34,7 @@ function TheBuoiChup({ b, onDone }) {
           <div>👤 {b.TenKhachHang} · <a href={`tel:${b.SoDienThoai}`}>{b.SoDienThoai}</a></div>
           <div>📍 {b.DiaDiem ? `${b.DiaDiem} (đi trước ${b.PhutDiChuyen}′)` : b.TenPhong || '—'} · 📷 {b.Ekip}</div>
           {b.GhiChuDon && <div className="muted">Ghi chú của khách: {b.GhiChuDon}</div>}
-          <div className="muted">Ảnh đã tải: <b>{b.SoAnh}</b></div>
+          <div className="muted">Ảnh đã tải: <b>{b.SoAnh}</b>{b.TrangThai === 'HoanThanh' && b.TrangThaiDon === 'DaXepLich' && !b.NgayGuiAnh && <span className="warn-text"> · chưa gửi cho khách</span>}</div>
         </div>
         <div className="shoot-actions">
           {b.TrangThai === 'DaXepLich' && (
@@ -44,8 +44,8 @@ function TheBuoiChup({ b, onDone }) {
             </>
           )}
           {b.TrangThai === 'DangChup' && <button className="btn" onClick={() => doiTrangThai('HoanThanh')}>✓ Hoàn thành</button>}
-          {['DangChup', 'HoanThanh'].includes(b.TrangThai) && b.TrangThaiDon === 'DaXepLich' && (
-            <Link className="btn-ghost" to={`/quan-tri/tai-anh?buoi=${b.IDBuoiChup}`}>⇪ Tải ảnh lên</Link>
+          {['DangChup', 'HoanThanh'].includes(b.TrangThai) && ['DaXepLich', 'DaChup'].includes(b.TrangThaiDon) && (
+            <Link className="btn-ghost" to={`/quan-tri/tai-anh?buoi=${b.IDBuoiChup}`}>{b.NgayGuiAnh ? '✎ Sửa bộ ảnh' : '⇪ Tải ảnh lên'}</Link>
           )}
         </div>
       </div>
@@ -138,6 +138,8 @@ export function UploadPage() {
   const [hang, setHang] = useState([]);
   const [msg, setMsg] = useState(null);
   const [keo, setKeo] = useState(false);
+  const [chon, setChon] = useState(() => new Set()); // ảnh đang đánh dấu để xóa
+  const [busy, setBusy] = useState(false);
   const inputRef = useRef();
 
   useEffect(() => {
@@ -148,7 +150,7 @@ export function UploadPage() {
     });
   }, []); // eslint-disable-line
   const load = useCallback(() => idBuoi && api(`/lich-chup/${idBuoi}/anh`).then(setData).catch((e) => setMsg({ text: e.message })), [idBuoi]);
-  useEffect(() => { setData(null); load(); }, [load]);
+  useEffect(() => { setData(null); setChon(new Set()); setHang([]); load(); }, [load]);
   // Còn ảnh đang tạo preview thì tự làm mới
   useEffect(() => {
     if (!data?.anh.some((a) => a.dangXuLy)) return;
@@ -176,16 +178,39 @@ export function UploadPage() {
       load();
     } catch (e) { setMsg({ text: e.message }); }
   };
-  const xoaAnh = async (a) => {
-    if (!window.confirm(`Xóa ảnh ${a.TenFile}?`)) return;
-    try { await api(`/lich-chup/${idBuoi}/anh/${a.IDAnh}`, { method: 'DELETE' }); load(); } catch (e) { setMsg({ text: e.message }); }
+  const xoaAnh = async (ds) => {
+    const khachChon = ds.filter((a) => a.khachDaChon).length;
+    if (!window.confirm(`Xóa ${ds.length === 1 ? `ảnh ${ds[0].TenFile}` : `${ds.length} ảnh đã đánh dấu`}? Ảnh bị xóa không khôi phục được.${khachChon ? `\n\nKhách đã chọn ${khachChon} ảnh trong số này. Hệ thống sẽ báo để khách chọn ảnh khác.` : ''}`)) return;
+    setBusy(true); setMsg(null);
+    const gui = (xacNhan) => api(`/lich-chup/${idBuoi}/anh/xoa`, { method: 'POST', body: { ids: ds.map((a) => a.IDAnh), xacNhan } });
+    try {
+      let r;
+      try { r = await gui(khachChon > 0); }
+      catch (e) { // khách vừa chọn thêm ảnh sau khi trang được tải
+        if (!e.data?.canXacNhan) throw e;
+        if (!window.confirm(`${e.message}. Vẫn xóa và báo khách chọn ảnh khác?`)) return;
+        r = await gui(true);
+      }
+      setMsg({ type: 'success', text: r.message }); setChon(new Set());
+    } catch (e) { setMsg({ text: e.message }); }
+    finally { setBusy(false); load(); }
   };
+  const guiAnh = async () => {
+    if (!window.confirm(`Gửi ${data.anh.length} ảnh cho khách chọn? Bạn vẫn thêm hoặc xóa ảnh được cho đến khi khách chốt danh sách.`)) return;
+    setBusy(true); setMsg(null);
+    try { const r = await api(`/lich-chup/${idBuoi}/gui-anh`, { method: 'POST' }); setMsg({ type: 'success', text: r.message }); }
+    catch (e) { setMsg({ text: e.message }); }
+    finally { setBusy(false); load(); }
+  };
+  const danhDau = (id) => setChon((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; });
+  const dangTai = hang.some((h) => ['cho', 'dangTai'].includes(h.trangThai));
+  const anhDaDau = data ? data.anh.filter((a) => chon.has(a.IDAnh)) : [];
   const nhan = { cho: 'Chờ tải', dangTai: 'Đang tải', xong: '✓ Xong', trung: 'Trùng tên – bỏ qua', loi: 'Lỗi' };
 
   return (
     <div className="page">
       <div className="page-head">
-        <div><h1>Tải ảnh lên</h1><p className="muted">Chỉ tải ảnh JPEG đã lọc (ảnh RAW lưu trên ổ cứng studio). Tệp trùng tên bị bỏ qua; hệ thống tự tạo bản preview có watermark cho khách chọn.</p></div>
+        <div><h1>Tải ảnh lên</h1><p className="muted">Chỉ tải ảnh JPEG đã lọc (ảnh RAW lưu trên ổ cứng studio). Tệp trùng tên bị bỏ qua; hệ thống tự tạo bản preview có watermark. Khách chỉ thấy ảnh sau khi bạn bấm "Gửi ảnh cho khách".</p></div>
       </div>
       <Msg msg={msg} />
       <div className="card toolbar">
@@ -209,7 +234,26 @@ export function UploadPage() {
               <small className="muted">Tối đa 30 MB/ảnh</small>
               <input ref={inputRef} type="file" accept=".jpg,.jpeg,image/jpeg" multiple hidden onChange={(e) => { taiLen(e.target.files); e.target.value = ''; }} />
             </div>
-          ) : <div className="alert">Đơn đã sang bước chọn ảnh, không tải thêm ảnh được.</div>}
+          ) : <div className="alert">{data.buoi.TrangThaiDon === 'DangHauKy'
+            ? 'Khách đã chốt danh sách ảnh. Cần sửa bộ ảnh thì nhờ Quản lý mở lại phiên chọn ảnh ở trang Phê duyệt.'
+            : 'Đơn đã qua bước chọn ảnh, bộ ảnh chỉ còn để xem.'}</div>}
+          {data.coTheTaiLen && (
+            <div className="card toolbar send-bar">
+              {data.buoi.NgayGuiAnh ? (
+                <span>{data.buoi.TrangThaiDon === 'DaChup'
+                  ? <><b>✓ Đã gửi cho khách.</b> Bạn vẫn thêm hoặc xóa ảnh được cho đến khi khách chốt danh sách.</>
+                  : <><b>✓ Đã xác nhận bộ ảnh.</b> Khách được mời chọn khi ảnh xử lý xong và mọi buổi chụp của đơn đã gửi ảnh.</>}</span>
+              ) : (
+                <>
+                  <span><b>Khách chưa thấy các ảnh này.</b> {data.buoi.TrangThai === 'HoanThanh'
+                    ? 'Kiểm tra, xóa ảnh lỗi rồi bấm gửi.'
+                    : <>Chụp xong, bấm "Hoàn thành" ở <Link to="/quan-tri/lich-chup">Lịch chụp của tôi</Link> rồi quay lại đây để gửi.</>}</span>
+                  <span className="spacer" />
+                  <button className="btn" disabled={busy || dangTai || !data.anh.length || data.buoi.TrangThai !== 'HoanThanh'} onClick={guiAnh}>Gửi ảnh cho khách ({data.anh.length})</button>
+                </>
+              )}
+            </div>
+          )}
           {hang.length > 0 && (
             <div className="card upload-queue">
               {hang.map((h) => (
@@ -223,15 +267,23 @@ export function UploadPage() {
           )}
           <div className="card">
             <h3>{data.anh.length} ảnh của buổi chụp {data.anh.some((a) => a.dangXuLy) && <span className="muted small-text">· đang tạo preview…</span>}</h3>
+            {data.coTheTaiLen && data.anh.length > 0 && (
+              <div className="row-actions pick-bar">
+                <button className="btn-ghost small" onClick={() => setChon(anhDaDau.length === data.anh.length ? new Set() : new Set(data.anh.map((a) => a.IDAnh)))}>{anhDaDau.length === data.anh.length ? 'Bỏ đánh dấu' : 'Đánh dấu tất cả'}</button>
+                <button className="btn-ghost small danger" disabled={busy || !anhDaDau.length} onClick={() => xoaAnh(anhDaDau)}>Xóa ảnh đã đánh dấu ({anhDaDau.length})</button>
+              </div>
+            )}
             <div className="photo-grid">
               {data.anh.map((a) => (
-                <figure key={a.IDAnh} className="photo">
+                <figure key={a.IDAnh} className={`photo ${chon.has(a.IDAnh) ? 'marked' : ''}`}>
+                  {data.coTheTaiLen && <input type="checkbox" className="pick" aria-label={`Đánh dấu ${a.TenFile}`} checked={chon.has(a.IDAnh)} onChange={() => danhDau(a.IDAnh)} />}
+                  {a.khachDaChon && <span className="tag picked" title="Khách đã chọn ảnh này">♥ Khách chọn</span>}
                   {a.dangXuLy ? <div className="photo-wait">Đang tạo preview…</div> : <a href={a.preview} target="_blank" rel="noreferrer"><img src={a.thumb} alt={a.TenFile} loading="lazy" /></a>}
                   <figcaption>
                     <span title={`${a.NguoiTai} · ${fmtNgayGio(a.NgayUpload)}`}>{a.TenFile}</span>
                     <span className="photo-tools">
                       <a href={a.goc} title="Tải ảnh gốc">⬇</a>
-                      {data.coTheTaiLen && <button title="Xóa" onClick={() => xoaAnh(a)}>✕</button>}
+                      {data.coTheTaiLen && <button title="Xóa" disabled={busy} onClick={() => xoaAnh([a])}>✕</button>}
                     </span>
                   </figcaption>
                 </figure>

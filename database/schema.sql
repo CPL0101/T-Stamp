@@ -139,6 +139,7 @@ CREATE TABLE BuoiChup (
   TrangThai         ENUM('ChoXepLich','DaXepLich','DangChup','HoanThanh','Huy') NOT NULL DEFAULT 'ChoXepLich',
   IDQuanLyDieuPhoi  INT NULL,
   GhiChuPhatSinh    TEXT NULL,
+  NgayGuiAnh        DATETIME NULL, -- thời điểm nhiếp ảnh viên xác nhận gửi bộ ảnh cho khách chọn
   CONSTRAINT fk_bc_dh   FOREIGN KEY (IDDonHang)        REFERENCES DonHang(IDDonHang),
   CONSTRAINT fk_bc_ph   FOREIGN KEY (IDPhong)          REFERENCES PhongChup(IDPhong),
   CONSTRAINT fk_bc_ql   FOREIGN KEY (IDQuanLyDieuPhoi) REFERENCES NhanVien(IDNhanVien),

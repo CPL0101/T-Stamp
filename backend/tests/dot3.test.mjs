@@ -66,11 +66,49 @@ check('preview served, resized to max 1600 px', pv.status === 200 && pv.headers.
 const het = await fetch(GOC + anh.anh[0].preview.replace(/exp=\d+/, 'exp=1000'));
 check('expired signed URL rejected', het.status === 403, het.status);
 
-// Hoàn thành buổi → đơn Đã chụp, mở phiên chọn ảnh
-r = await call('PATCH', `/lich-chup/${ID}/trang-thai`, { trangThai: 'HoanThanh' }, tNA); check('finish → order Đã chụp', r.s === 200 && r.d.daChup === true, r);
-r = await call('GET', `/don-hang/${DON}`, null, tSale);
+// Hoàn thành buổi KHÔNG tự gửi ảnh: nhiếp ảnh viên kiểm tra, xóa ảnh lỗi rồi mới bấm gửi
+const taiAnh = async (ten) => {
+  const x = (await call('POST', `/lich-chup/${ID}/anh/xin-url`, { files: [{ ten, kichThuoc: 5000, loai: 'image/jpeg' }] }, tNA)).d.ketQua?.[0];
+  if (!x?.uploadUrl) return { s: 0, d: x };
+  await fetch(GOC + x.uploadUrl, { method: 'PUT', body: await jpeg() });
+  return call('POST', `/lich-chup/${ID}/anh/xac-nhan`, { ten, key: x.key }, tNA);
+};
+const choPreview = async () => { let d; for (let i = 0; i < 30; i++) { d = (await call('GET', `/lich-chup/${ID}/anh`, null, tNA)).d; if (d.anh.every((a) => !a.dangXuLy)) break; await sleep(300); } return d; };
+const don = async () => (await call('GET', `/don-hang/${DON}`, null, tSale)).d;
+r = await call('POST', `/lich-chup/${ID}/gui-anh`, {}, tNA); check('cannot send before session finished', r.s === 409, r);
+r = await call('PATCH', `/lich-chup/${ID}/trang-thai`, { trangThai: 'HoanThanh' }, tNA); check('finish session', r.s === 200, r);
+check('finishing does not hand photos to customer', (await don()).TrangThai === 'DaXepLich', r);
+r = await taiAnh('IMG_010.jpg'); check('upload after finishing', r.s === 201, r);
+await taiAnh('IMG_011.jpg'); await taiAnh('IMG_012.jpg');
+anh = await choPreview();
+check('4 previews ready, order still waits for photographer', anh.anh.length === 4 && (await don()).TrangThai === 'DaXepLich' && !anh.buoi.NgayGuiAnh, anh.buoi);
+const id = (ten) => anh.anh.find((a) => a.TenFile === ten)?.IDAnh;
+r = await call('POST', `/lich-chup/${ID}/anh/xoa`, { ids: [] }, tNA); check('bulk delete needs ids', r.s === 400, r);
+r = await call('POST', `/lich-chup/${ID}/anh/xoa`, { ids: [id('IMG_011.jpg'), 1] }, tNA); check('bulk delete rejects photo of another session', r.s === 404, r);
+r = await call('POST', `/lich-chup/${ID}/anh/xoa`, { ids: [id('IMG_011.jpg'), id('IMG_012.jpg')] }, tNA2); check('other photographer cannot delete', r.s === 404, r);
+r = await call('POST', `/lich-chup/${ID}/anh/xoa`, { ids: [id('IMG_011.jpg'), id('IMG_012.jpg')] }, tNA); check('bulk delete bad photos', r.s === 200, r);
+const goc12 = anh.anh.find((a) => a.TenFile === 'IMG_012.jpg').preview;
+check('deleted photo file is gone', (await fetch(GOC + goc12)).status === 404, goc12);
+r = await call('POST', `/lich-chup/${ID}/gui-anh`, {}, tNA2); check('other photographer cannot send', r.s === 404, r);
+r = await call('POST', `/lich-chup/${ID}/gui-anh`, {}, tNA); check('send photos → order Đã chụp', r.s === 200 && r.d.daChup === true, r);
+r = await call('POST', `/lich-chup/${ID}/gui-anh`, {}, tNA); check('cannot send twice', r.s === 409, r);
+r = { d: await don() };
 check('order DaChup, selection session created with quota 20', r.d.TrangThai === 'DaChup' && r.d.phienChonAnh.length === 1 && r.d.phienChonAnh[0].SoAnhDuocChon === 20, r.d.phienChonAnh);
-r = await call('POST', `/lich-chup/${ID}/anh/xin-url`, { files: [{ ten: 'late.jpg', kichThuoc: 10, loai: 'image/jpeg' }] }, tNA); check('no more uploads after Đã chụp', r.s === 409, r);
+
+// Sau khi gửi vẫn sửa được bộ ảnh cho đến khi khách chốt
+r = await taiAnh('IMG_020.jpg'); check('can still add photo while customer is choosing', r.s === 201, r);
+anh = await choPreview();
+r = await call('GET', '/thong-bao', null, tKH3); check('customer notified about added photos', r.d.ds.some((t) => /thêm ảnh mới/.test(t.TieuDe)), r.d.ds.slice(0, 3));
+r = await call('GET', `/chon-anh/don/${DON}`, null, tKH3); check('customer sees added photo', r.d.anh.length === 3, r.d.anh.length);
+const phienK = r.d.phien.IDPhienChon;
+r = await call('DELETE', `/lich-chup/${ID}/anh/${id('IMG_010.jpg')}`, null, tNA); check('delete unchosen photo after sending', r.s === 200, r);
+await call('POST', `/chon-anh/phien/${phienK}/chon`, { idAnh: id('IMG_020.jpg') }, tKH3);
+r = await call('GET', `/lich-chup/${ID}/anh`, null, tNA); check('photographer sees which photos customer chose', r.d.anh.find((a) => a.TenFile === 'IMG_020.jpg').khachDaChon === true && r.d.anh.find((a) => a.TenFile === 'IMG_001.jpg').khachDaChon === false, r.d.anh);
+r = await call('POST', `/lich-chup/${ID}/anh/xoa`, { ids: [id('IMG_020.jpg')] }, tNA); check('chosen photo needs confirmation', r.s === 409 && r.d.canXacNhan === true, r);
+r = await call('POST', `/lich-chup/${ID}/anh/xoa`, { ids: [id('IMG_020.jpg')], xacNhan: true }, tNA); check('delete chosen photo when confirmed', r.s === 200, r);
+r = await call('GET', `/chon-anh/don/${DON}`, null, tKH3); check('customer gets selection slot back', r.d.daChon === 0 && r.d.anh.length === 1, r.d.daChon);
+r = await call('GET', '/thong-bao', null, tKH3); check('customer notified about removed choice', r.d.ds.some((t) => /đã được gỡ/.test(t.TieuDe) && /IMG_020/.test(t.NoiDung)), r.d.ds.slice(0, 3));
+r = await call('DELETE', `/lich-chup/${ID}/anh/${id('IMG_001.jpg')}`, null, tNA); check('cannot delete last photo while customer is choosing', r.s === 409, r);
 
 // ---------------------------------------------------------------- XL25 duyệt phụ phí
 r = await call('GET', '/phu-phi?trangThai=ChoDuyet', null, tSale); check('sale cannot approve surcharges', r.s === 403, r);
@@ -107,6 +145,10 @@ r = await call('GET', `/don-hang/${ky.IDDonHang}`, null, tKH);
 check('order DangHauKy, album created with deadline', r.d.TrangThai === 'DangHauKy' && r.d.album.length === 1 && r.d.album[0].Deadline && r.d.album[0].SoTrangCamKet === 10, r.d.album);
 r = await call('POST', `/chon-anh/phien/${P}/chon`, { idAnh: chua[12].IDAnh }, tKH); check('locked list cannot change', r.s === 409, r);
 
+// Bộ ảnh khóa khi khách đã chốt, sửa lại được khi Quản lý mở lại
+const bKy = (await Promise.all([tNA, tNA2].map(async (t) => ({ t, b: (await call('GET', '/lich-chup', null, t)).d.find((b) => b.IDDonHang === ky.IDDonHang) })))).find((x) => x.b);
+r = await call('DELETE', `/lich-chup/${bKy.b.IDBuoiChup}/anh/${chua[14].IDAnh}`, null, bKy.t); check('photo set locked after customer locks list', r.s === 409 && /mở lại/.test(r.d.message), r);
+
 // Mở lại
 r = await call('POST', `/chon-anh/phien/${P}/mo-lai`, { lyDo: 'x' }, tSale); check('sale cannot reopen', r.s === 403, r);
 r = await call('POST', `/chon-anh/phien/${P}/mo-lai`, {}, tQL); check('reopen requires reason', r.s === 400, r);
@@ -114,6 +156,7 @@ r = await call('GET', '/chon-anh/phien', null, tQL); check('manager list shows r
 r = await call('POST', `/chon-anh/phien/${P}/mo-lai`, { lyDo: 'Khách muốn đổi 2 ảnh' }, tQL); check('reopen', r.s === 200, r);
 r = await call('GET', `/don-hang/${ky.IDDonHang}`, null, tKH); check('order back to Đã chụp', r.d.TrangThai === 'DaChup' && r.d.phienChonAnh[0].TrangThai === 'MoLai', r.d.TrangThai);
 r = await call('POST', `/chon-anh/phien/${P}/chon`, { idAnh: chua[12].IDAnh }, tKH); check('can choose again after reopen', r.s === 200, r);
+r = await call('DELETE', `/lich-chup/${bKy.b.IDBuoiChup}/anh/${chua[14].IDAnh}`, null, bKy.t); check('photographer can edit set after reopen', r.s === 200, r);
 r = await call('POST', `/chon-anh/phien/${P}/chot`, {}, tKH); check('lock again → Đang hậu kỳ', r.d.sangHauKy === true, r.d);
 r = await call('GET', '/thong-bao', null, tKH); check('customer got reopen notification', r.d.ds.some((t) => /mở lại/.test(t.TieuDe)), r.d.ds.slice(0, 3));
 

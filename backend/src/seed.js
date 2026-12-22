@@ -154,6 +154,7 @@ async function seedDonHangMau() {
             b.trangThai || (trangThai === 'DaHuy' ? 'Huy' : phanCong[i] ? 'DaXepLich' : 'ChoXepLich'), phanCong[i] ? ql.IDNhanVien : null]
         );
         dsBuoi.push(rb.insertId);
+        if (b.trangThai === 'HoanThanh') await conn.query(`UPDATE BuoiChup SET NgayGuiAnh = KetThuc WHERE IDBuoiChup = ?`, [rb.insertId]);
         if (b.ghiChu) await conn.query(`UPDATE BuoiChup SET GhiChuPhatSinh = ? WHERE IDBuoiChup = ?`, [b.ghiChu, rb.insertId]);
         if (phanCong[i]) {
           for (const [j, n] of phanCong[i].entries()) {

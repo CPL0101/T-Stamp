@@ -110,3 +110,12 @@ Ghi chú: báo cáo dự kiến MinIO; bản demo dùng kho lưu trữ cục b�
 - ✅ Đã chạy thử `docker compose up -d --build` với Docker Desktop (22/12/2026): 4 container chạy, CSDL + dữ liệu mẫu tự tạo, email đến Mailpit, toàn bộ 250/250 ca kiểm thử đạt trên bản Docker. Đã bổ sung font cho image backend (trước đó chữ watermark hiện thành ô vuông).
 - Nên nhờ một máy khác (chưa từng chạy dự án) clone từ GitHub và chạy thử lần cuối.
 - Chụp màn hình vào `03_Demo/screenshots`, quay video demo, đóng gói file zip nộp bài.
+
+## Bổ sung – Kiểm tra và gửi bộ ảnh cho khách (XL14, XL15) ✅ (đã kiểm thử 22/12/2026)
+- [x] Đơn không còn tự sang "Đã chụp" ngay khi có ảnh đầu tiên: nhiếp ảnh viên kiểm tra bộ ảnh rồi bấm **"Gửi ảnh cho khách"** cho từng buổi chụp (`BuoiChup.NgayGuiAnh`)
+- [x] Sau khi gửi vẫn thêm, xóa ảnh được cho đến khi khách chốt danh sách; đánh dấu nhiều ảnh để xóa một lần
+- [x] Xóa ảnh khách đã chọn phải xác nhận; khách nhận thông báo và được chọn ảnh khác thay thế; luôn còn ít nhất một ảnh
+- [x] Khách đã chốt: Quản lý mở lại phiên chọn ảnh thì nhiếp ảnh viên sửa tiếp được
+- [x] Nhắc ekip một lần nếu buổi chụp xong quá 24 giờ mà chưa gửi ảnh
+- [x] Kiểm thử: `tests/dot3.test.mjs` tăng lên 77 ca (tổng 291 ca qua `npm run test:api`)
+- **Cần bổ sung vào báo cáo:** cột `BuoiChup.NgayGuiAnh`; điều kiện chuyển "Đã xếp lịch → Đã chụp"; XL14, XL15; số ca kiểm thử.

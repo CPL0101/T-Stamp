@@ -571,3 +571,11 @@ table.clickable tbody tr:hover td { background: var(--cream); }
   .menu-toggle { display: block; position: absolute; right: 14px; top: 18px; background: none; border: 1px solid #5a5348; color: #fff; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
   .sidebar:not(.open) nav, .sidebar:not(.open) .back-site, .sidebar:not(.open) .role-badge { display: none; }
 }
+
+/* Trang tải ảnh lên: đánh dấu ảnh để xóa, thanh gửi ảnh cho khách */
+.photo .pick { position: absolute; top: 8px; left: 8px; width: 20px; height: 20px; margin: 0; accent-color: var(--err); cursor: pointer; z-index: 1; }
+.photo.marked { box-shadow: 0 0 0 3px var(--err); }
+.photo .picked { position: absolute; top: 8px; right: 8px; }
+.send-bar { flex-wrap: wrap; }
+.pick-bar { margin: 4px 0 12px; }
+.pick-bar .btn-ghost:disabled { opacity: .45; cursor: not-allowed; }
