@@ -74,6 +74,30 @@ function HopDanhGia({ don, onXong }) {
   );
 }
 
+// In album hay chỉ nhận file: đổi được đến khi có album xuất file
+function HinhThucNhan({ don, duocDoi, onXong, setMsg }) {
+  const doi = async (hinhThuc) => {
+    if (hinhThuc === don.HinhThucNhan) return;
+    try { onXong((await api(`/hoan-tat/don/${don.IDDonHang}/hinh-thuc-nhan`, { method: 'PUT', body: { hinhThuc } })).message); } catch (e) { setMsg({ text: e.message }); }
+  };
+  const chon = [['InAlbum', 'In album', 'Studio in album, bàn giao album và file ảnh.'], ['FileSo', 'Chỉ nhận file, không in', 'Tải ảnh và trang album dạng file; đơn hoàn thành ngay khi hậu kỳ xuất file.']];
+  if (!duocDoi) return <div className="card"><h3>Hình thức nhận</h3><p>{chon.find(([k]) => k === don.HinhThucNhan)?.[1]}</p></div>;
+  return (
+    <div className="card">
+      <h3>Hình thức nhận</h3>
+      <div className="nhan-row">
+        {chon.map(([k, ten, moTa]) => (
+          <label key={k} className={`nhan-opt ${don.HinhThucNhan === k ? 'on' : ''}`}>
+            <input type="radio" name="hinhThucNhan" checked={don.HinhThucNhan === k} onChange={() => doi(k)} />
+            <span><b>{ten}</b><small className="muted">{moTa}</small></span>
+          </label>
+        ))}
+      </div>
+      <p className="hint">Đổi được đến khi hậu kỳ xuất file. Giá gói không thay đổi theo hình thức nhận.</p>
+    </div>
+  );
+}
+
 // Khối "Hoàn tất" gắn vào trang chi tiết đơn (khách và nhân viên)
 export function HoanTatPanel({ don, staff, user, load, setMsg, thanhToanOnline, busy }) {
   const laChuDon = user.vaiTro === 'KhachHang' && user.idKhachHang === don.IDKhachHang;
@@ -82,12 +106,22 @@ export function HoanTatPanel({ don, staff, user, load, setMsg, thanhToanOnline, 
   const tc = don.taiChinh;
   const coAlbumXuat = don.album.some((a) => a.ThoiGianXuatFile);
   const [fileIn, setFileIn] = useState(null);
+  const fileSo = don.HinhThucNhan === 'FileSo';
+  const daTra = don.TrangThai === 'ChoTatToan' && tc.conLai <= 0;
+  const hauKy = [...new Set(don.album.filter((a) => a.TrangThai === 'DaDuyet').map((a) => a.TenHauKy).filter(Boolean))].join(', ');
+  const moNhan = !['DangIn', 'HoanThanh', 'DaHuy'].includes(don.TrangThai) && !coAlbumXuat;
   return (
     <>
       {don.YeuCauHuy && <div className="alert">Khách đã gửi yêu cầu hủy lúc {fmtNgayGio(don.NgayYeuCauHuy)}: “{don.YeuCauHuy}”. {staff ? 'Quản lý xác nhận ở trang Phê duyệt.' : 'Studio đang xem xét.'}</div>}
       {!staff && don.TrangThai === 'ChoTatToan' && tc.conLai > 0 && (
-        <div className="hold-banner">Album đã được duyệt. Vui lòng tất toán <b>{formatTien(tc.conLai)}</b> để studio xuất file in và bàn giao ảnh.
+        <div className="hold-banner">Album đã được duyệt. Vui lòng tất toán <b>{formatTien(tc.conLai)}</b> để studio {fileSo ? 'xuất ảnh và album file số' : 'xuất file in và bàn giao ảnh'}.
           {laChuDon && <button className="btn" disabled={busy} onClick={thanhToanOnline}>Thanh toán trực tuyến</button>}</div>
+      )}
+      {!staff && daTra && <div className="hold-banner ok">Bạn đã thanh toán đủ. Studio đang {fileSo ? 'xuất ảnh và album file số' : 'xuất file in'}; ảnh thành phẩm sẽ mở để tải ngay sau bước này.</div>}
+      {staff && daTra && (
+        <div className="hold-banner">Khách đã tất toán. Bước tiếp theo: hậu kỳ <b>{hauKy || 'của album'}</b> {fileSo ? 'xuất ảnh và album file số (khách không in)' : 'xuất file in và ảnh trả khách'}.
+          <button className="btn" onClick={async () => { try { xong((await api(`/hoan-tat/don/${don.IDDonHang}/nhac-xuat-file`, { method: 'POST' })).message); } catch (e) { setMsg({ text: e.message }); } }}>Nhắc hậu kỳ xuất file</button>
+        </div>
       )}
       {!staff && ['DangIn', 'HoanThanh'].includes(don.TrangThai) && tc.conLai <= 0 && (
         <div className="hold-banner ok">
@@ -103,21 +137,22 @@ export function HoanTatPanel({ don, staff, user, load, setMsg, thanhToanOnline, 
       )}
       {staff && coAlbumXuat && (
         <div className="card">
-          <h3>File in</h3>
+          <h3>{fileSo ? 'File album' : 'File in'}</h3>
           {don.album.filter((a) => a.ThoiGianXuatFile).map((a) => (
             <div key={a.IDAlbum} className="phien-row">
               <div><b>{a.TenAlbum}</b> · xuất lúc {fmtNgayGio(a.ThoiGianXuatFile)}</div>
-              <button className="btn-ghost small" onClick={() => api(`/hoan-tat/album/${a.IDAlbum}/file-in`).then((r) => setFileIn(r.ds)).catch((e) => setMsg({ text: e.message }))}>Link tải cho xưởng in</button>
+              <button className="btn-ghost small" onClick={() => api(`/hoan-tat/album/${a.IDAlbum}/file-in`).then((r) => setFileIn(r.ds)).catch((e) => setMsg({ text: e.message }))}>{fileSo ? 'Link tải trang album' : 'Link tải cho xưởng in'}</button>
             </div>
           ))}
           {fileIn && <div className="file-chips">{fileIn.map((f) => <a key={f.ten} href={f.url}>{f.ten}</a>)}</div>}
         </div>
       )}
+      {don.album.length > 0 && don.TrangThai !== 'DaHuy' && (laChuDon || staff) && <HinhThucNhan don={don} duocDoi={moNhan} onXong={xong} setMsg={setMsg} />}
       {don.danhGia && (
         <div className="card"><h3>Đánh giá của khách</h3><Sao value={don.danhGia.SoSao} />{don.danhGia.NoiDung && <p>“{don.danhGia.NoiDung}”</p>}<small className="muted">{fmtNgayGio(don.danhGia.NgayTao)}</small></div>
       )}
       {laChuDon && don.TrangThai === 'HoanThanh' && !don.danhGia && <HopDanhGia don={don} onXong={xong} />}
-      {((laChuDon && ['ChoCoc', 'DaCoc', 'DaXepLich'].includes(don.TrangThai) && !don.YeuCauHuy) || (laQuanLy && staff && !['DangIn', 'HoanThanh', 'DaHuy'].includes(don.TrangThai))) && (
+      {((laChuDon && ['ChoCoc', 'DaCoc', 'DaXepLich'].includes(don.TrangThai) && !don.YeuCauHuy) || (laQuanLy && staff && !daTra && !['DangIn', 'HoanThanh', 'DaHuy'].includes(don.TrangThai))) && (
         <div className="huy-row"><HopHuy don={don} laQuanLy={laQuanLy && staff} onXong={xong} /></div>
       )}
     </>
@@ -131,7 +166,7 @@ export function FinishedPhotosPage() {
   const [msg, setMsg] = useState(null);
   useEffect(() => { api(`/hoan-tat/don/${id}/anh-thanh-pham`).then(setData).catch((e) => setMsg({ text: e.message })); }, [id]);
   const taiTatCa = async () => {
-    for (const a of data.anh) {
+    for (const a of [...data.anh, ...(data.trangAlbum || []).map((t) => ({ url: t.url, TenFile: t.tenFile }))]) {
       const l = document.createElement('a'); l.href = a.url; l.download = a.TenFile; document.body.appendChild(l); l.click(); l.remove();
       await new Promise((r) => setTimeout(r, 350));
     }
@@ -152,6 +187,10 @@ export function FinishedPhotosPage() {
           ))}
         </div>
       )}
+      {data?.trangAlbum?.length > 0 && (
+        <div className="card"><h3>Trang album (file số)</h3>
+          <div className="file-chips">{data.trangAlbum.map((t) => <a key={t.tenFile} href={t.url} download={t.tenFile}>{t.ten}</a>)}</div></div>
+      )}
     </div>
   );
 }
@@ -170,7 +209,7 @@ export function ExportPage() {
   };
   return (
     <div className="page">
-      <div className="page-head"><div><h1>Xuất file in</h1><p className="muted">Nút xuất chỉ mở khi album đã được duyệt và khách đã tất toán. File in 300 dpi, hệ màu CMYK, lề xén 3 mm; đồng thời tạo ảnh thành phẩm để khách tải.</p></div></div>
+      <div className="page-head"><div><h1>Xuất file</h1><p className="muted">Nút xuất chỉ mở khi album đã được duyệt và khách đã tất toán. File in 300 dpi, hệ màu CMYK, lề xén 3 mm; đồng thời tạo ảnh thành phẩm để khách tải. Đơn “Không in” chỉ xuất file số và hoàn thành ngay.</p></div></div>
       <Msg msg={msg} />
       <div className="card">
         {!ds ? <p className="muted">Đang tải…</p> : !ds.length ? <p className="muted">Chưa có album nào đã duyệt.</p> : (
@@ -179,16 +218,16 @@ export function ExportPage() {
             <tbody>
               {ds.map((a) => (
                 <tr key={a.IDAlbum}>
-                  <td><Link to={`/quan-tri/album/${a.IDAlbum}`}><b>{a.MaDonHang}</b></Link><br /><small>{a.TenAlbum} · {a.SoTrangCamKet} trang</small></td>
+                  <td><Link to={`/quan-tri/album/${a.IDAlbum}`}><b>{a.MaDonHang}</b></Link><br /><small>{a.TenAlbum} · {a.SoTrangCamKet} trang{a.HinhThucNhan === 'FileSo' && <b> · Không in</b>}</small></td>
                   <td>{a.TenKhach}</td>
                   <td>v{a.BanDuyet}<br /><small className="muted">{fmtNgay(a.NgayHoanThanh)}</small></td>
                   <td className={a.TienConLai > 0 ? 'han-tre' : ''}>{a.TienConLai > 0 ? formatTien(a.TienConLai) : 'Đã tất toán'}</td>
-                  <td><AlbumBadge tt={a.TrangThai} /><br /><StatusBadge trangThai={a.TrangThaiDon} /></td>
+                  <td><AlbumBadge tt={a.TrangThai} /><br /><StatusBadge trangThai={a.TrangThaiDon} conLai={a.TienConLai} /></td>
                   <td>
                     {a.TrangThai === 'DaDuyet' ? (
-                      <button className="btn small" disabled={!a.coTheXuat || dang} title={a.coTheXuat ? '' : 'Khách chưa tất toán'} onClick={() => xuat(a)}>{dang === a.IDAlbum ? 'Đang dựng file…' : '⎙ Xuất file in'}</button>
+                      <button className="btn small" disabled={!a.coTheXuat || dang} title={a.coTheXuat ? '' : 'Khách chưa tất toán'} onClick={() => xuat(a)}>{dang === a.IDAlbum ? 'Đang dựng file…' : a.HinhThucNhan === 'FileSo' ? '⇩ Xuất file số' : '⎙ Xuất file in'}</button>
                     ) : (
-                      <button className="btn-ghost small" onClick={() => api(`/hoan-tat/album/${a.IDAlbum}/file-in`).then((r) => setLinks({ ...links, [a.IDAlbum]: r.ds }))}>Link file in</button>
+                      <button className="btn-ghost small" onClick={() => api(`/hoan-tat/album/${a.IDAlbum}/file-in`).then((r) => setLinks({ ...links, [a.IDAlbum]: r.ds }))}>{a.HinhThucNhan === 'FileSo' ? 'Link file album' : 'Link file in'}</button>
                     )}
                     {links[a.IDAlbum] && <div className="file-chips">{links[a.IDAlbum].map((f) => <a key={f.ten} href={f.url}>{f.ten}</a>)}</div>}
                   </td>
@@ -411,6 +450,7 @@ export function DashboardPage() {
   const viec = [
     ['Phụ phí chờ duyệt', d.cho.PhuPhi, '/quan-tri/phe-duyet'], ['Yêu cầu hủy đơn', d.cho.YeuCauHuy, '/quan-tri/phe-duyet'],
     ['Buổi chụp chờ xếp lịch', d.cho.BuoiChoXep, '/quan-tri/dieu-phoi'], ['Album chờ phân công', d.cho.AlbumChoGiao, '/quan-tri/phan-cong-hau-ky'],
+    ['Đã tất toán, chờ xuất file', d.cho.ChoXuatFile, '/quan-tri/don-hang?trangThai=DaTatToan'], ['Đang in, chờ bàn giao', d.cho.ChoBanGiao, '/quan-tri/don-hang?trangThai=DangIn'],
     ['Hoàn tiền chờ chuyển', d.cho.HoanTien, '/quan-tri/cham-soc'], ['Đánh giá ≤ 2 sao', d.cho.DanhGiaThap, '/quan-tri/cham-soc'],
   ];
   const dangXuLy = ['DaCoc', 'DaXepLich', 'DaChup', 'DangHauKy', 'ChoDuyetLayout', 'ChoTatToan', 'DangIn'];

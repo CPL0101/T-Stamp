@@ -95,6 +95,7 @@ CREATE TABLE DonHang (
   YeuCauHuy         VARCHAR(255) NULL,      -- lý do khách gửi yêu cầu hủy, chờ Quản lý xác nhận (XL10 bước 2)
   NgayYeuCauHuy     DATETIME NULL,
   GhiChu            TEXT NULL,
+  HinhThucNhan      ENUM('InAlbum','FileSo') NOT NULL DEFAULT 'InAlbum', -- FileSo: khách chỉ nhận file, không in album
   CONSTRAINT fk_dh_kh  FOREIGN KEY (IDKhachHang)   REFERENCES KhachHang(IDKhachHang),
   CONSTRAINT fk_dh_goi FOREIGN KEY (IDGoi)         REFERENCES GoiDichVu(IDGoi),
   CONSTRAINT fk_dh_nv  FOREIGN KEY (IDNhanVienTao) REFERENCES NhanVien(IDNhanVien)

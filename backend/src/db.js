@@ -48,9 +48,20 @@ async function ensureSchema(conn) {
   return true;
 }
 
+// CSDL đã tạo từ phiên bản trước: bổ sung cột mới (không mất dữ liệu)
+async function nangCapSchema(conn) {
+  const [[{ n }]] = await conn.query(
+    `SELECT COUNT(*) AS n FROM information_schema.columns WHERE table_schema = ? AND table_name = 'DonHang' AND column_name = 'HinhThucNhan'`,
+    [config.db.database]);
+  if (Number(n)) return;
+  await conn.query(`ALTER TABLE \`${config.db.database}\`.DonHang ADD COLUMN HinhThucNhan ENUM('InAlbum','FileSo') NOT NULL DEFAULT 'InAlbum'`);
+  console.log('[db] Đã bổ sung cột DonHang.HinhThucNhan');
+}
+
 export async function initDb() {
   const conn = await waitForServer();
   const created = await ensureSchema(conn);
+  await nangCapSchema(conn);
   await conn.end();
   pool = mysql.createPool({
     ...config.db,

@@ -14,7 +14,7 @@ import {
 export function OrderList({ staff = false }) {
   const navigate = useNavigate();
   const [ds, setDs] = useState(null);
-  const [trangThai, setTrangThai] = useState('');
+  const [trangThai, setTrangThai] = useState(() => (staff && new URLSearchParams(window.location.search).get('trangThai')) || '');
   const [q, setQ] = useState('');
   const [err, setErr] = useState('');
   useEffect(() => {
@@ -44,7 +44,10 @@ export function OrderList({ staff = false }) {
             <input className="search" placeholder="Mã đơn, tên khách, số điện thoại…" value={q} onChange={(e) => setQ(e.target.value)} />
             <select value={trangThai} onChange={(e) => setTrangThai(e.target.value)}>
               <option value="">Mọi trạng thái</option>
-              {Object.entries(TEN_TRANG_THAI).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              {Object.entries(TEN_TRANG_THAI).map(([k, v]) => [
+                <option key={k} value={k}>{v}</option>,
+                k === 'ChoTatToan' && <option key="DaTatToan" value="DaTatToan">Đã tất toán, chờ xuất file</option>,
+              ])}
             </select>
           </div>
         )}
@@ -61,7 +64,7 @@ export function OrderList({ staff = false }) {
                     {staff && <td>{d.TenKhachHang}<br /><span className="muted">{d.SoDienThoai}</span></td>}
                     <td>{d.TenGoi}</td>
                     <td>{d.NgayChup ? fmtNgayGio(d.NgayChup) : '—'}</td>
-                    <td><StatusBadge trangThai={d.TrangThai} /></td>
+                    <td><StatusBadge trangThai={d.TrangThai} conLai={d.TienConLai} /></td>
                     <td className="right">{formatTien(d.TongGiaTri)}</td>
                     <td className="right">{d.TrangThai === 'DaHuy' ? '—' : formatTien(d.TienConLai)}</td>
                   </tr>
@@ -167,7 +170,7 @@ export function OrderDetail({ staff = false }) {
       <BackLink to={staff ? '/quan-tri/don-hang' : '/don-cua-toi'}>{staff ? 'Danh sách đơn hàng' : 'Đơn của tôi'}</BackLink>
       <div className="page-head">
         <div>
-          <h1>Đơn {don.MaDonHang} <StatusBadge trangThai={don.TrangThai} /></h1>
+          <h1>Đơn {don.MaDonHang} <StatusBadge trangThai={don.TrangThai} conLai={tc.conLai} /></h1>
           <p className="muted">{don.TenGoi} · tạo lúc {fmtNgayGio(don.NgayTao)}{don.TenNhanVienTao && ` · Sale tạo hộ: ${don.TenNhanVienTao}`}</p>
         </div>
       </div>

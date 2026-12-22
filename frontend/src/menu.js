@@ -24,7 +24,7 @@ export const MENU_NHAN_VIEN = [
   ]},
   { nhom: 'Hậu kỳ', items: [
     { path: '/quan-tri/album', label: 'Album được giao', icon: '❒', roles: ['HauKy'], dot: 4 },
-    { path: '/quan-tri/xuat-file', label: 'Xuất file in', icon: '⎙', roles: ['HauKy'], dot: 5 },
+    { path: '/quan-tri/xuat-file', label: 'Xuất file', icon: '⎙', roles: ['HauKy'], dot: 5 },
   ]},
 ];
 

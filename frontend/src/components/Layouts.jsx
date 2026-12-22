@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, TEN_VAI_TRO, laNhanVien } from '../auth.jsx';
 import { menuCho, MENU_KHACH } from '../menu.js';
@@ -89,17 +90,19 @@ export function CustomerLayout() {
 export function StaffLayout() {
   const { user } = useAuth();
   const nhom = menuCho(user.vaiTro);
+  const [moMenu, setMoMenu] = useState(false); // chỉ có tác dụng trên màn hình hẹp
   return (
     <div className="admin">
-      <aside className="sidebar">
+      <aside className={`sidebar ${moMenu ? 'open' : ''}`}>
         <Logo light />
+        <button type="button" className="menu-toggle" aria-expanded={moMenu} onClick={() => setMoMenu(!moMenu)}>{moMenu ? '✕ Đóng' : '☰ Menu'}</button>
         <div className="role-badge">{TEN_VAI_TRO[user.vaiTro]}</div>
         <nav>
           {nhom.map((g) => (
             <div key={g.nhom} className="nav-group">
               <div className="nav-group-title">{g.nhom}</div>
               {g.items.map((i) => (
-                <NavLink key={i.path} to={i.path} end={i.end} className="nav-item">
+                <NavLink key={i.path} to={i.path} end={i.end} className="nav-item" onClick={() => setMoMenu(false)}>
                   <span className="nav-icon">{i.icon}</span>{i.label}
                 </NavLink>
               ))}

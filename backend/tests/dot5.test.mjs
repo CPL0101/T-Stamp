@@ -26,6 +26,14 @@ check('export list shows approved album not yet payable', r.s === 200 && r.d.som
 r = await call('POST', `/hoan-tat/album/${a11.IDAlbum}/xuat-file`, null, tHK2); check('export blocked before settlement', r.s === 409 && /tất toán/.test(r.d.message), r);
 r = await call('POST', `/thanh-toan/don/${d11.IDDonHang}/thu-tai-quay`, { soTien: 750000, phuongThuc: 'TienMat' }, tSale); check('sale collects remaining amount', r.s === 200 || r.s === 201, r);
 r = await call('GET', '/thong-bao', null, tHK2); check('editor told to export after settlement', r.d.ds.some((t) => /đã tất toán/.test(t.TieuDe)), r.d.ds.slice(0, 2));
+r = await call('GET', '/thong-bao', null, tQL); check('manager told order is settled', r.d.ds.some((t) => /00011 đã tất toán/.test(t.TieuDe)), r.d.ds.slice(0, 2));
+r = await call('GET', '/don-hang?trangThai=DaTatToan', null, tQL); check('settled filter lists order 11', r.d.some((o) => o.IDDonHang === d11.IDDonHang) && r.d.every((o) => Number(o.TienConLai) <= 0), r.d);
+r = await call('GET', '/hoan-tat/cham-soc', null, tSale); check('settled order not in payment reminders', !r.d.viec.some((v) => v.IDDonHang === d11.IDDonHang && v.loai === 'NhacTatToan'), r.d.viec);
+r = await call('POST', `/hoan-tat/don/${d11.IDDonHang}/nhac-xuat-file`, null, tHK2); check('editor cannot send reminder', r.s === 403, r);
+r = await call('POST', `/hoan-tat/don/${d9.IDDonHang}/nhac-xuat-file`, null, tQL); check('reminder only for settled orders', r.s === 409, r);
+r = await call('POST', `/hoan-tat/don/${d11.IDDonHang}/nhac-xuat-file`, null, tQL); check('manager reminds editor', r.s === 200, r);
+r = await call('GET', '/thong-bao', null, tHK2); check('editor receives reminder', r.d.ds.some((t) => /Nhắc: xuất file/.test(t.TieuDe)), r.d.ds.slice(0, 2));
+r = await call('POST', `/hoan-tat/don/${d11.IDDonHang}/nhac-xuat-file`, null, tQL); check('reminder throttled for 1 hour', r.s === 429, r);
 r = await call('POST', `/hoan-tat/album/${a11.IDAlbum}/xuat-file`, null, tHK); check('only album editor can export', r.s === 403, r);
 r = await call('POST', `/hoan-tat/album/${a11.IDAlbum}/xuat-file`, null, tHK2); check('export ok → order DangIn', r.s === 200 && r.d.dangIn === true, r);
 let x = await q1(`SELECT a.TrangThai, a.FileInAnKey, a.ThoiGianXuatFile, d.TrangThai AS Don FROM Album a JOIN DonHang d ON d.IDDonHang = a.IDDonHang WHERE a.IDAlbum = ?`, [a11.IDAlbum]);
@@ -35,6 +43,9 @@ r = await call('GET', `/hoan-tat/album/${a11.IDAlbum}/file-in`, null, tHK2); che
 const f = await fetch(GOC + r.d.ds[0].url);
 const buf = Buffer.from(await f.arrayBuffer());
 check('print page is a 3070px CMYK JPEG (300 dpi + bleed)', f.status === 200 && buf[0] === 0xff && buf.length > 100000, { s: f.status, n: buf.length });
+
+r = await call('GET', '/thong-bao', null, tQL); check('manager told to hand over printing order', r.d.ds.some((t) => /chờ bàn giao/.test(t.TieuDe)), r.d.ds.slice(0, 2));
+r = await call('PUT', `/hoan-tat/don/${d11.IDDonHang}/hinh-thuc-nhan`, { hinhThuc: 'FileSo' }, tK4); check('cannot switch to digital once printing', r.s === 409, r);
 
 // ---- XL26 ảnh thành phẩm
 r = await call('GET', `/hoan-tat/don/${d11.IDDonHang}/anh-thanh-pham`, null, tK4); check('customer gets 15 finished photos (24h links)', r.s === 200 && r.d.anh.length === 15 && r.d.hanLinkGio === 24, r.d);
@@ -104,6 +115,19 @@ const csv = await fetch(`${B}/bao-cao/xuat?tu=2025-01-01&den=${homNay}`, { heade
 const raw = Buffer.from(await csv.arrayBuffer());
 check('Excel export (CSV with BOM)', csv.status === 200 && /text\/csv/.test(csv.headers.get('content-type')) && raw[0] === 0xef && raw[1] === 0xbb && raw[2] === 0xbf && /DÒNG TIỀN/.test(raw.toString('utf8')), csv.status);
 r = await call('GET', '/bao-cao/tong-quan', null, tQL); check('dashboard summary', r.s === 200 && 'PhuPhi' in r.d.cho && r.d.theoTrangThai.HoanThanh >= 4, r.d);
+
+// ---- Khách không in album: chỉ nhận file số (dựng lại đơn 11 về trạng thái đã tất toán, chưa xuất file)
+await db.query(`DELETE FROM DanhGia WHERE IDDonHang = ?`, [d11.IDDonHang]);
+await db.query(`UPDATE DonHang SET TrangThai = 'ChoTatToan', NgayHoanThanh = NULL, HanLuuTru = NULL WHERE IDDonHang = ?`, [d11.IDDonHang]);
+await db.query(`UPDATE Album SET TrangThai = 'DaDuyet', FileInAnKey = NULL, ThoiGianXuatFile = NULL, IDNguoiXuatFile = NULL WHERE IDAlbum = ?`, [a11.IDAlbum]);
+r = await call('PUT', `/hoan-tat/don/${d11.IDDonHang}/hinh-thuc-nhan`, { hinhThuc: 'FileSo' }, tK1); check('only owner chooses delivery type', r.s === 403, r);
+r = await call('PUT', `/hoan-tat/don/${d11.IDDonHang}/hinh-thuc-nhan`, { hinhThuc: 'abc' }, tK4); check('invalid delivery type', r.s === 400, r);
+r = await call('PUT', `/hoan-tat/don/${d11.IDDonHang}/hinh-thuc-nhan`, { hinhThuc: 'FileSo' }, tK4); check('customer chooses digital only', r.s === 200, r);
+r = await call('POST', `/hoan-tat/album/${a11.IDAlbum}/xuat-file`, null, tHK2); check('digital export completes the order', r.s === 200 && r.d.hoanThanh === true, r);
+x = await don('00011'); check('digital order HoanThanh with storage date', x.TrangThai === 'HoanThanh' && x.NgayHoanThanh && x.HanLuuTru, x);
+r = await call('GET', `/hoan-tat/don/${d11.IDDonHang}/anh-thanh-pham`, null, tK4); check('digital customer gets photos and 10 album pages', r.d.anh.length === 15 && r.d.trangAlbum.length === 10, r.d);
+const fs = await fetch(GOC + r.d.trangAlbum[0].url); check('album page downloads', fs.status === 200 && /jpeg/.test(fs.headers.get('content-type')), fs.status);
+r = await call('POST', `/hoan-tat/don/${d11.IDDonHang}/danh-gia`, { soSao: 5 }, tK4); check('digital order can be reviewed', r.s === 201, r);
 
 await db.end();
 console.log(`\n${pass} passed, ${fail} failed`);

@@ -12,7 +12,10 @@ export const TEN_LOAI_GOI = { Cuoi: 'Ảnh cưới', KyYeuCaNhan: 'Kỷ yếu c�
 export const TEN_LOAI_TT = { Coc: 'Đặt cọc', ConLai: 'Thanh toán còn lại', PhuThu: 'Phụ thu', HoanTien: 'Hoàn tiền' };
 export const TEN_PHUONG_THUC = { CongThanhToan: 'Cổng thanh toán', ChuyenKhoan: 'Chuyển khoản', TienMat: 'Tiền mặt' };
 
-export function StatusBadge({ trangThai }) {
+// Trạng thái "Chờ tất toán" vẫn giữ sau khi khách trả đủ (theo báo cáo, đơn chỉ chuyển khi hậu kỳ xuất file),
+// nên khi biết số tiền còn lại thì hiển thị rõ là đã tất toán.
+export function StatusBadge({ trangThai, conLai }) {
+  if (trangThai === 'ChoTatToan' && conLai != null && Number(conLai) <= 0) return <span className="badge st-DaTatToan">Đã tất toán · chờ xuất file</span>;
   return <span className={`badge st-${trangThai}`}>{TEN_TRANG_THAI[trangThai] || trangThai}</span>;
 }
 
@@ -75,16 +78,19 @@ export function NotificationBell() {
 // Dòng thời gian tiến độ đơn hàng (từ LichSuTrangThai)
 export function Timeline({ don }) {
   const daHuy = don.TrangThai === 'DaHuy';
-  const idx = LUONG_TRANG_THAI.indexOf(don.TrangThai);
+  // Khách không in album thì bỏ bước "Đang in"
+  const luong = LUONG_TRANG_THAI.filter((tt) => tt !== 'DangIn' || don.HinhThucNhan !== 'FileSo');
+  const idx = luong.indexOf(don.TrangThai);
+  const daTra = don.TrangThai === 'ChoTatToan' && don.taiChinh?.conLai <= 0;
   const moc = Object.fromEntries(don.lichSu.map((l) => [l.TrangThaiMoi, l]));
   return (
     <div className="timeline">
-      {LUONG_TRANG_THAI.map((tt, i) => {
+      {luong.map((tt, i) => {
         const xong = !daHuy && i <= idx;
         return (
           <div key={tt} className={`tl-step ${xong ? 'done' : ''} ${i === idx && !daHuy ? 'current' : ''}`}>
             <span className="tl-dot">{xong ? '✓' : i + 1}</span>
-            <span className="tl-label">{TEN_TRANG_THAI[tt]}</span>
+            <span className="tl-label">{tt === 'ChoTatToan' && (daTra || i < idx) ? 'Đã tất toán' : TEN_TRANG_THAI[tt]}</span>
             {moc[tt] && <small>{fmtNgayGio(moc[tt].ThoiGian)}</small>}
           </div>
         );

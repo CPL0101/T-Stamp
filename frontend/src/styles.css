@@ -555,3 +555,19 @@ table.clickable tbody tr:hover td { background: var(--cream); }
 @media (max-width: 760px) { .inbox { grid-template-columns: 1fr; } .inbox-view { min-height: 60vh; } }
 
 .demo-reset { width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); color: var(--danger, #b3261e); cursor: pointer; }
+
+/* ---------- Đã tất toán, hình thức nhận ---------- */
+.st-DaTatToan { background: #e3f1e6; color: #22663a; }
+.nhan-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+.nhan-opt { display: flex; gap: 10px; align-items: flex-start; border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; }
+.nhan-opt.on { border-color: var(--gold); background: var(--cream); }
+.nhan-opt input { width: auto; margin-top: 4px; }
+.nhan-opt span { display: flex; flex-direction: column; gap: 2px; }
+
+/* ---------- Menu nhân viên thu gọn trên màn hình hẹp ---------- */
+.menu-toggle { display: none; }
+@media (max-width: 900px) {
+  .sidebar { position: relative; padding: 12px 14px; gap: 8px; }
+  .menu-toggle { display: block; position: absolute; right: 14px; top: 18px; background: none; border: 1px solid #5a5348; color: #fff; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+  .sidebar:not(.open) nav, .sidebar:not(.open) .back-site, .sidebar:not(.open) .role-badge { display: none; }
+}

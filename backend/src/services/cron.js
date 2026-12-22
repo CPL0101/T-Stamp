@@ -45,7 +45,9 @@ export async function nhacTuDong() {
     const [ds] = await pool.query(
       `SELECT d.IDDonHang, d.MaDonHang, d.IDKhachHang, TIMESTAMPDIFF(DAY, MAX(l.ThoiGian), NOW()) AS SoNgay
          FROM DonHang d JOIN LichSuTrangThai l ON l.IDDonHang = d.IDDonHang AND l.TrangThaiMoi = d.TrangThai
-        WHERE d.TrangThai = ? GROUP BY d.IDDonHang HAVING SoNgay BETWEEN 3 AND 11`, [tt]);
+        WHERE d.TrangThai = ?
+          AND (d.TrangThai <> 'ChoTatToan' OR (SELECT v.TienConLai FROM V_CongNoDonHang v WHERE v.IDDonHang = d.IDDonHang) > 0)
+        GROUP BY d.IDDonHang HAVING SoNgay BETWEEN 3 AND 11`, [tt]);
     for (const d of ds) {
       await guiThongBao(pool, { idKhachHang: d.IDKhachHang, idDonHang: d.IDDonHang, loai, moc: `${d.IDDonHang}:${tt}:${Math.floor(d.SoNgay / 3)}`,
         tieuDe: `Đơn ${d.MaDonHang}: ${tieuDe.toLowerCase()}`, noiDung });

@@ -6,7 +6,7 @@ import { pool, withTransaction } from '../db.js';
 import { config } from '../config.js';
 import { authenticate, allow } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils.js';
-import { congNo, doiTrangThai, guiThongBao, kiemTraQuyenXemDon } from '../services/donHang.js';
+import { baoXuatFile, congNo, doiTrangThai, guiThongBao, kiemTraQuyenXemDon } from '../services/donHang.js';
 import { doc, ghi, tonTai, urlTaiLen, urlXem } from '../services/storage.js';
 import { banCoWatermark, keyThumb } from '../services/anh.js';
 
@@ -47,6 +47,7 @@ async function capNhatDonTheoAlbum(conn, idDon, idNguoi) {
   if (ds.every((x) => ['DaDuyet', 'DaXuatFile'].includes(x.TrangThai))) {
     await doiTrangThai(conn, idDon, 'ChoTatToan', idNguoi);
     const cn = await congNo(conn, idDon);
+    if (cn.conLai <= 0) { await baoXuatFile(conn, idDon); return 'ChoTatToan'; } // đã trả đủ từ trước
     await guiThongBao(conn, {
       idKhachHang: d.IDKhachHang, idDonHang: idDon, loai: 'NhacTatToan', moc: `${idDon}:tattoan`,
       tieuDe: `Đơn ${d.MaDonHang}: vui lòng tất toán`,
@@ -382,7 +383,9 @@ router.post('/phien-ban/:id/duyet', allow('KhachHang'), asyncHandler(async (req,
     }
     const tt = await capNhatDonTheoAlbum(conn, a.IDDonHang, req.user.id);
     return {
-      message: tt === 'ChoTatToan'
+      message: tt === 'ChoTatToan' && (await congNo(conn, a.IDDonHang)).conLai <= 0
+        ? 'Cảm ơn bạn đã duyệt album! Đơn đã thanh toán đủ, studio đang xuất file cho bạn.'
+        : tt === 'ChoTatToan'
         ? 'Cảm ơn bạn đã duyệt album! Đơn chuyển sang "Chờ tất toán": vui lòng thanh toán phần còn lại để studio xuất file in và bàn giao ảnh.'
         : 'Đã duyệt album này.',
       trangThaiDon: tt,

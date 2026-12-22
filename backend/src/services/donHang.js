@@ -44,6 +44,31 @@ export async function congNo(conn, idDonHang) {
   return r ? { tongGiaTri: Number(r.TongGiaTri), daThanhToan: Number(r.DaThanhToan), conLai: Number(r.TienConLai) } : null;
 }
 
+// Tài khoản Quản lý đang hoạt động (người nhận thông báo công việc)
+export async function dsQuanLy(conn) {
+  const [ql] = await conn.query(`SELECT nv.IDNhanVien FROM NhanVien nv JOIN NguoiDung nd ON nd.IDNguoiDung = nv.IDNguoiDung
+                                  WHERE nd.VaiTro = 'QuanLy' AND nd.TrangThai = 'HoatDong'`);
+  return ql.map((x) => x.IDNhanVien);
+}
+
+// Đơn "Chờ tất toán" đã thu đủ tiền => giao việc xuất file cho hậu kỳ (XL19) và báo Quản lý.
+// Gọi ở cả hai chiều: khách trả đủ sau khi duyệt album, hoặc đã trả đủ từ trước rồi mới duyệt.
+export async function baoXuatFile(conn, idDonHang) {
+  const [[d]] = await conn.query(`SELECT MaDonHang, TrangThai, HinhThucNhan FROM DonHang WHERE IDDonHang = ?`, [idDonHang]);
+  if (d.TrangThai !== 'ChoTatToan' || (await congNo(conn, idDonHang)).conLai > 0) return;
+  const viec = d.HinhThucNhan === 'FileSo' ? 'xuất ảnh và album file số' : 'xuất file in';
+  const [al] = await conn.query(
+    `SELECT DISTINCT IDNhanVienHauKy FROM Album WHERE IDDonHang = ? AND TrangThai = 'DaDuyet' AND IDNhanVienHauKy IS NOT NULL`, [idDonHang]);
+  for (const a of al) {
+    await guiThongBao(conn, { idNhanVien: a.IDNhanVienHauKy, idDonHang, loai: 'GiaoViec', moc: `XF${idDonHang}:${a.IDNhanVienHauKy}`,
+      tieuDe: `Đơn ${d.MaDonHang} đã tất toán – ${viec}`, noiDung: `Khách đã thanh toán đủ. Vui lòng ${viec} ở trang "Xuất file".` });
+  }
+  for (const id of await dsQuanLy(conn)) {
+    await guiThongBao(conn, { idNhanVien: id, idDonHang, loai: 'GiaoViec', moc: `XFQL${idDonHang}`,
+      tieuDe: `Đơn ${d.MaDonHang} đã tất toán`, noiDung: `Đang chờ hậu kỳ ${viec}. Mở đơn để nhắc hậu kỳ nếu cần.` });
+  }
+}
+
 // Tiền cọc = Tổng giá trị × % cọc của gói, làm tròn đến nghìn đồng
 export async function tienCoc(conn, idDonHang) {
   const [[r]] = await conn.query(

@@ -98,6 +98,14 @@ Ghi chú: báo cáo dự kiến MinIO; bản demo dùng kho lưu trữ cục b�
 - **Sửa lỗi múi giờ (22/12/2026):** MySQL trên Railway chạy giờ UTC; trước đây chỉ một kết nối trong pool được đặt `+07:00`, các kết nối khác ghi giờ lệch 7 tiếng nên đơn vừa tạo đã "quá hạn giữ chỗ". Nay đặt múi giờ cho mọi kết nối; đã kiểm thử 250/250 trên MySQL chạy giờ UTC.
 - Nút **↺ Nạp lại dữ liệu mẫu** cho Quản lý trong bảng ⇆ Vai trò (chỉ chế độ demo).
 
+## Bổ sung – Đoạn tất toán → hoàn thành (22/12/2026)
+- Đơn đã thu đủ vẫn ở trạng thái `ChoTatToan` theo báo cáo (chỉ chuyển "Đang in" khi hậu kỳ xuất file), nhưng giao diện hiện **"Đã tất toán · chờ xuất file"**; có bộ lọc riêng và ô đếm ở Bảng điều khiển.
+- Sale/Quản lý có nút **Nhắc hậu kỳ xuất file** (mỗi giờ một lần); Quản lý nhận thông báo khi đơn tất toán và khi đơn chờ bàn giao.
+- Sửa lỗi: khách đã trả đủ vẫn bị nhắc tất toán và vẫn có thể bị đóng bỏ ngang; khách trả đủ trước khi duyệt album thì hậu kỳ không nhận được việc.
+- **Khách không in album** (`DonHang.HinhThucNhan` = `InAlbum`/`FileSo`): chọn được đến khi xuất file; hậu kỳ xuất trang album file số, đơn chuyển thẳng `ChoTatToan → HoanThanh`; giá không đổi.
+- **Cần bổ sung vào báo cáo:** cột `DonHang.HinhThucNhan`; chuyển trạng thái "Chờ tất toán → Hoàn thành" khi khách không in (bảng chuyển trạng thái, XL19, XL20).
+- Menu nhân viên thu gọn (☰) trên màn hình hẹp. Kiểm thử: 268/268.
+
 ## Việc còn lại trước khi nộp
 - ✅ Đã chạy thử `docker compose up -d --build` với Docker Desktop (22/12/2026): 4 container chạy, CSDL + dữ liệu mẫu tự tạo, email đến Mailpit, toàn bộ 250/250 ca kiểm thử đạt trên bản Docker. Đã bổ sung font cho image backend (trước đó chữ watermark hiện thành ô vuông).
 - Nên nhờ một máy khác (chưa từng chạy dự án) clone từ GitHub và chạy thử lần cuối.

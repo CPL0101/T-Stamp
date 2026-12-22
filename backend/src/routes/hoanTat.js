@@ -7,22 +7,20 @@ import sharp from 'sharp';
 import { pool, withTransaction } from '../db.js';
 import { authenticate, allow } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils.js';
-import { congNo, doiTrangThai, guiThongBao, kiemTraQuyenXemDon, TEN_TRANG_THAI } from '../services/donHang.js';
+import { congNo, doiTrangThai, dsQuanLy as quanLy, guiThongBao, kiemTraQuyenXemDon, TEN_TRANG_THAI } from '../services/donHang.js';
 import { doc, ghi, tonTai, urlXem } from '../services/storage.js';
 
 const router = express.Router();
 router.use(authenticate);
 
 const HAN_TAI_THANH_PHAM_PHUT = 24 * 60; // đường dẫn tải ảnh thành phẩm: 24 giờ
-const quanLy = async (conn) => (await conn.query(
-  `SELECT nv.IDNhanVien FROM NhanVien nv JOIN NguoiDung nd ON nd.IDNguoiDung = nv.IDNguoiDung WHERE nd.VaiTro = 'QuanLy' AND nd.TrangThai = 'HoatDong'`))[0].map((x) => x.IDNhanVien);
 const fmtTien = (n) => `${Number(n).toLocaleString('vi-VN')} đ`;
 
 // ================================================================ XL19 – Xuất file in (Hậu kỳ)
 router.get('/xuat-file', allow('HauKy'), asyncHandler(async (req, res) => {
   const [ds] = await pool.query(
     `SELECT a.IDAlbum, a.IDDonHang, a.TenAlbum, a.SoTrangCamKet, a.TrangThai, a.NgayHoanThanh, a.ThoiGianXuatFile, a.FileInAnKey,
-            d.MaDonHang, d.TrangThai AS TrangThaiDon, kh.HoTen AS TenKhach, v.TienConLai,
+            d.MaDonHang, d.TrangThai AS TrangThaiDon, d.HinhThucNhan, kh.HoTen AS TenKhach, v.TienConLai,
             (SELECT MAX(SoPhienBan) FROM PhienBanNhap p WHERE p.IDAlbum = a.IDAlbum AND p.TrangThai = 'DaDuyet') AS BanDuyet
        FROM Album a JOIN DonHang d ON d.IDDonHang = a.IDDonHang JOIN KhachHang kh ON kh.IDKhachHang = d.IDKhachHang
        JOIN V_CongNoDonHang v ON v.IDDonHang = d.IDDonHang
@@ -39,9 +37,63 @@ export async function trangIn(buf) {
     .toColourspace('cmyk').withMetadata({ density: 300 }).jpeg({ quality: 92 }).toBuffer();
 }
 
+// Trang album dạng file số cho khách không in: RGB, giữ nguyên khổ, không lề xén
+const trangSo = (buf) => sharp(buf).resize(3000, 3000, { fit: 'inside', withoutEnlargement: true }).toColourspace('srgb').jpeg({ quality: 92 }).toBuffer();
+
+// Đóng đơn: ngày hoàn thành, hạn lưu trữ 6 tháng, điểm tích lũy, mời đánh giá (XL20 bước 1–2)
+async function hoanThanhDon(conn, d, idNguoi, tuTrangThai) {
+  await doiTrangThai(conn, d.IDDonHang, 'HoanThanh', idNguoi, { tuTrangThai });
+  await conn.query(`UPDATE DonHang SET NgayHoanThanh = NOW(), HanLuuTru = DATE_ADD(CURDATE(), INTERVAL 6 MONTH) WHERE IDDonHang = ?`, [d.IDDonHang]);
+  const diem = Math.floor((await congNo(conn, d.IDDonHang)).tongGiaTri / 100000);
+  await conn.query(`UPDATE KhachHang SET DiemTichLuy = DiemTichLuy + ? WHERE IDKhachHang = ?`, [diem, d.IDKhachHang]);
+  await guiThongBao(conn, {
+    idKhachHang: d.IDKhachHang, idDonHang: d.IDDonHang, loai: 'NhacDanhGia', moc: `${d.IDDonHang}:danhgia`,
+    tieuDe: `Đơn ${d.MaDonHang} đã hoàn thành – mời bạn đánh giá`,
+    noiDung: `Cảm ơn bạn đã chọn T-Stamp Studio! Bạn được cộng ${diem} điểm tích lũy. Ảnh thành phẩm được lưu 6 tháng; hãy dành 1 phút đánh giá dịch vụ nhé.`,
+  });
+  return { diem };
+}
+
+// Khách (hoặc Sale ghi nhận thay khách) chọn in album hay chỉ nhận file; khóa khi đã có album xuất file
+router.put('/don/:id/hinh-thuc-nhan', allow('KhachHang', 'Sale'), asyncHandler(async (req, res) => {
+  const { hinhThuc } = req.body;
+  if (!['InAlbum', 'FileSo'].includes(hinhThuc)) throw new HttpError(400, 'Hình thức nhận không hợp lệ');
+  const dh = await kiemTraQuyenXemDon(req.user, req.params.id);
+  if (req.user.vaiTro === 'KhachHang' && dh.IDKhachHang !== req.user.idKhachHang) throw new HttpError(403, 'Chỉ người đứng tên đơn được chọn hình thức nhận');
+  await withTransaction(async (conn) => {
+    const [[d]] = await conn.query(`SELECT * FROM DonHang WHERE IDDonHang = ? FOR UPDATE`, [dh.IDDonHang]);
+    if (['DangIn', 'HoanThanh', 'DaHuy'].includes(d.TrangThai)) throw new HttpError(409, `Đơn đang "${TEN_TRANG_THAI[d.TrangThai]}", không đổi được hình thức nhận`);
+    const [[{ n }]] = await conn.query(`SELECT COUNT(*) AS n FROM Album WHERE IDDonHang = ? AND TrangThai = 'DaXuatFile'`, [d.IDDonHang]);
+    if (Number(n)) throw new HttpError(409, 'Đã có album xuất file, không đổi được hình thức nhận');
+    await conn.query(`UPDATE DonHang SET HinhThucNhan = ? WHERE IDDonHang = ?`, [hinhThuc, d.IDDonHang]);
+  });
+  res.json({ message: hinhThuc === 'FileSo' ? 'Đã ghi nhận: chỉ nhận file, không in album.' : 'Đã ghi nhận: in album.' });
+}));
+
+// Sale/Quản lý nhắc hậu kỳ xuất file cho đơn đã tất toán (mỗi giờ tối đa một lần)
+router.post('/don/:id/nhac-xuat-file', allow('Sale'), asyncHandler(async (req, res) => {
+  const kq = await withTransaction(async (conn) => {
+    const [[d]] = await conn.query(`SELECT * FROM DonHang WHERE IDDonHang = ? FOR UPDATE`, [req.params.id]);
+    if (!d) throw new HttpError(404, 'Không tìm thấy đơn hàng');
+    if (d.TrangThai !== 'ChoTatToan') throw new HttpError(409, 'Đơn không ở bước chờ xuất file');
+    if ((await congNo(conn, d.IDDonHang)).conLai > 0) throw new HttpError(409, 'Khách chưa tất toán, chưa xuất file được');
+    const [[{ gan }]] = await conn.query(
+      `SELECT COUNT(*) AS gan FROM ThongBao WHERE IDDonHang = ? AND MocKichHoat LIKE 'XFN%' AND ThoiGianGui > DATE_SUB(NOW(), INTERVAL 1 HOUR)`, [d.IDDonHang]);
+    if (Number(gan)) throw new HttpError(429, 'Vừa nhắc hậu kỳ trong 1 giờ qua');
+    const [hk] = await conn.query(
+      `SELECT DISTINCT nv.IDNhanVien, nv.HoTen FROM Album a JOIN NhanVien nv ON nv.IDNhanVien = a.IDNhanVienHauKy WHERE a.IDDonHang = ? AND a.TrangThai = 'DaDuyet'`, [d.IDDonHang]);
+    for (const h of hk) {
+      await guiThongBao(conn, { idNhanVien: h.IDNhanVien, idDonHang: d.IDDonHang, loai: 'GiaoViec', moc: `XFN${d.IDDonHang}:${Date.now()}`,
+        tieuDe: `Nhắc: xuất file đơn ${d.MaDonHang}`, noiDung: 'Khách đã tất toán và đang chờ. Vui lòng xuất file ở trang "Xuất file".' });
+    }
+    return { message: `Đã nhắc hậu kỳ: ${hk.map((h) => h.HoTen).join(', ')}` };
+  });
+  res.json(kq);
+}));
+
 router.post('/album/:id/xuat-file', allow('HauKy'), asyncHandler(async (req, res) => {
   // Kiểm tra trước (ngoài transaction) để không giữ khóa trong lúc dựng file
-  const [[a]] = await pool.query(`SELECT a.*, d.MaDonHang, d.IDKhachHang FROM Album a JOIN DonHang d ON d.IDDonHang = a.IDDonHang WHERE a.IDAlbum = ?`, [req.params.id]);
+  const [[a]] = await pool.query(`SELECT a.*, d.MaDonHang, d.IDKhachHang, d.HinhThucNhan FROM Album a JOIN DonHang d ON d.IDDonHang = a.IDDonHang WHERE a.IDAlbum = ?`, [req.params.id]);
   if (!a) throw new HttpError(404, 'Không tìm thấy album');
   if (a.IDNhanVienHauKy !== req.user.idNhanVien) throw new HttpError(403, 'Chỉ hậu kỳ của album mới xuất file được');
   if (a.TrangThai !== 'DaDuyet') throw new HttpError(409, a.TrangThai === 'DaXuatFile' ? 'Album đã xuất file' : 'Album chưa được khách duyệt');
@@ -49,8 +101,10 @@ router.post('/album/:id/xuat-file', allow('HauKy'), asyncHandler(async (req, res
 
   const [[pb]] = await pool.query(`SELECT * FROM PhienBanNhap WHERE IDAlbum = ? AND TrangThai = 'DaDuyet' ORDER BY SoPhienBan DESC LIMIT 1`, [a.IDAlbum]);
   const [trang] = await pool.query(`SELECT * FROM TrangAlbum WHERE IDPhienBan = ? ORDER BY SoTrang`, [pb.IDPhienBan]);
-  const thuMucIn = `don/${a.IDDonHang}/album/${a.IDAlbum}/in/`;
-  for (const t of trang) await ghi(`${thuMucIn}trang-${String(t.SoTrang).padStart(2, '0')}.jpg`, await trangIn(await doc(t.FileKey)));
+  // Khách không in: xuất trang album dạng file số (RGB, không lề xén) thay cho file in
+  const fileSo = a.HinhThucNhan === 'FileSo';
+  const thuMucIn = `don/${a.IDDonHang}/album/${a.IDAlbum}/${fileSo ? 'so' : 'in'}/`;
+  for (const t of trang) await ghi(`${thuMucIn}trang-${String(t.SoTrang).padStart(2, '0')}.jpg`, await (fileSo ? trangSo : trangIn)(await doc(t.FileKey)));
   // Ảnh thành phẩm: bản chỉnh sửa cuối của các ảnh khách đã chọn (bản demo dùng ảnh gốc, không watermark)
   const [anh] = await pool.query(
     `SELECT DISTINCT a.IDAnh, a.FileGocKey FROM ChiTietChonAnh c JOIN PhienChonAnh pc ON pc.IDPhienChon = c.IDPhienChon
@@ -62,13 +116,26 @@ router.post('/album/:id/xuat-file', allow('HauKy'), asyncHandler(async (req, res
   }
 
   const kq = await withTransaction(async (conn) => {
+    const [[dh]] = await conn.query(`SELECT * FROM DonHang WHERE IDDonHang = ? FOR UPDATE`, [a.IDDonHang]);
+    if (dh.HinhThucNhan !== a.HinhThucNhan) throw new HttpError(409, 'Khách vừa đổi hình thức nhận, vui lòng tải lại trang và xuất lại');
+    if ((await congNo(conn, a.IDDonHang)).conLai > 0) throw new HttpError(409, 'Khách chưa tất toán, chưa xuất file được');
     const [[cur]] = await conn.query(`SELECT TrangThai FROM Album WHERE IDAlbum = ? FOR UPDATE`, [a.IDAlbum]);
     if (cur.TrangThai !== 'DaDuyet') throw new HttpError(409, 'Album đã được xuất file');
     await conn.query(`UPDATE Album SET FileInAnKey = ?, IDNguoiXuatFile = ?, ThoiGianXuatFile = NOW(), TrangThai = 'DaXuatFile' WHERE IDAlbum = ?`,
       [thuMucIn, req.user.idNhanVien, a.IDAlbum]);
     const [[{ con }]] = await conn.query(`SELECT COUNT(*) AS con FROM Album WHERE IDDonHang = ? AND TrangThai <> 'DaXuatFile'`, [a.IDDonHang]);
+    if (Number(con) === 0 && fileSo) {
+      // Không có khâu in và giao album: file đã sẵn sàng để tải nên đơn hoàn thành luôn
+      const { diem } = await hoanThanhDon(conn, dh, req.user.id, ['ChoTatToan']);
+      return { message: `Đã xuất ${trang.length} trang album file số và ảnh thành phẩm. Khách không in nên đơn "Hoàn thành" luôn; khách được cộng ${diem} điểm.`, dangIn: false, hoanThanh: true };
+    }
     if (Number(con) === 0) {
       await doiTrangThai(conn, a.IDDonHang, 'DangIn', req.user.id, { tuTrangThai: ['ChoTatToan'] });
+      const nhan = new Set([...(await quanLy(conn)), ...(dh.IDNhanVienTao ? [dh.IDNhanVienTao] : [])]);
+      for (const id of nhan) {
+        await guiThongBao(conn, { idNhanVien: id, idDonHang: a.IDDonHang, loai: 'GiaoViec', moc: `BG${a.IDDonHang}`,
+          tieuDe: `Đơn ${a.MaDonHang} đang in – chờ bàn giao`, noiDung: 'File in đã xuất. Khi khách nhận album, mở đơn và bấm "Xác nhận bàn giao" để hoàn thành đơn.' });
+      }
       return { message: `Đã xuất ${trang.length} trang file in (300 dpi, CMYK, lề xén 3 mm). Đơn chuyển "Đang in"; khách đã có thể tải ảnh thành phẩm.`, dangIn: true };
     }
     return { message: `Đã xuất file in. Đơn còn ${con} album chưa xuất.`, dangIn: false };
@@ -99,15 +166,7 @@ router.post('/don/:id/ban-giao', allow('Sale'), asyncHandler(async (req, res) =>
     if (d.TrangThai !== 'DangIn') throw new HttpError(409, `Chỉ bàn giao đơn đang in (đơn đang "${TEN_TRANG_THAI[d.TrangThai]}")`);
     const cn = await congNo(conn, d.IDDonHang);
     if (cn.conLai > 0) throw new HttpError(409, 'Đơn còn khoản chưa thanh toán');
-    await doiTrangThai(conn, d.IDDonHang, 'HoanThanh', req.user.id);
-    await conn.query(`UPDATE DonHang SET NgayHoanThanh = NOW(), HanLuuTru = DATE_ADD(CURDATE(), INTERVAL 6 MONTH) WHERE IDDonHang = ?`, [d.IDDonHang]);
-    const diem = Math.floor(cn.tongGiaTri / 100000);
-    await conn.query(`UPDATE KhachHang SET DiemTichLuy = DiemTichLuy + ? WHERE IDKhachHang = ?`, [diem, d.IDKhachHang]);
-    await guiThongBao(conn, {
-      idKhachHang: d.IDKhachHang, idDonHang: d.IDDonHang, loai: 'NhacDanhGia', moc: `${d.IDDonHang}:danhgia`,
-      tieuDe: `Đơn ${d.MaDonHang} đã hoàn thành – mời bạn đánh giá`,
-      noiDung: `Cảm ơn bạn đã chọn T-Stamp Studio! Bạn được cộng ${diem} điểm tích lũy. Ảnh thành phẩm được lưu 6 tháng; hãy dành 1 phút đánh giá dịch vụ nhé.`,
-    });
+    const { diem } = await hoanThanhDon(conn, d, req.user.id, ['DangIn']);
     return { message: `Đã bàn giao. Đơn hoàn thành, khách được cộng ${diem} điểm tích lũy; ảnh lưu đến ${new Date(Date.now() + 182 * 86400000).toLocaleDateString('vi-VN')}.` };
   });
   res.json(kq);
@@ -140,7 +199,7 @@ router.post('/don/:id/danh-gia', allow('KhachHang'), asyncHandler(async (req, re
 // ================================================================ XL26 – Tải ảnh thành phẩm (Khách)
 router.get('/don/:id/anh-thanh-pham', allow('KhachHang'), asyncHandler(async (req, res) => {
   await kiemTraQuyenXemDon(req.user, req.params.id);
-  const [[d]] = await pool.query(`SELECT IDDonHang, MaDonHang, TrangThai, HanLuuTru FROM DonHang WHERE IDDonHang = ?`, [req.params.id]);
+  const [[d]] = await pool.query(`SELECT IDDonHang, MaDonHang, TrangThai, HanLuuTru, HinhThucNhan FROM DonHang WHERE IDDonHang = ?`, [req.params.id]);
   if (!['DangIn', 'HoanThanh'].includes(d.TrangThai)) throw new HttpError(409, 'Ảnh thành phẩm chỉ mở sau khi studio xuất file');
   if ((await congNo(null, d.IDDonHang)).conLai > 0) throw new HttpError(409, 'Đơn chưa tất toán');
   const [anh] = await pool.query(
@@ -148,7 +207,15 @@ router.get('/don/:id/anh-thanh-pham', allow('KhachHang'), asyncHandler(async (re
        FROM ChiTietChonAnh c JOIN PhienChonAnh pc ON pc.IDPhienChon = c.IDPhienChon JOIN Anh a ON a.IDAnh = c.IDAnh
       WHERE pc.IDDonHang = ? AND pc.IDKhachHang = ? ORDER BY a.TenFile`, [d.IDDonHang, req.user.idKhachHang]);
   if (anh.length && anh.every((a) => a.DaXoaFile)) throw new HttpError(410, `Ảnh đã hết hạn lưu trữ (${new Date(d.HanLuuTru).toLocaleDateString('vi-VN')}) và đã được xóa`);
+  // Khách không in: kèm các trang album file số
+  const [trangAlbum] = d.HinhThucNhan === 'FileSo' ? await pool.query(
+    `SELECT al.IDAlbum, al.TenAlbum, al.FileInAnKey, t.SoTrang FROM Album al JOIN PhienBanNhap p ON p.IDAlbum = al.IDAlbum AND p.TrangThai = 'DaDuyet'
+       JOIN TrangAlbum t ON t.IDPhienBan = p.IDPhienBan WHERE al.IDDonHang = ? AND al.FileInAnKey IS NOT NULL ORDER BY al.IDAlbum, t.SoTrang`, [d.IDDonHang]) : [[]];
   res.json({
+    trangAlbum: trangAlbum.map((t) => {
+      const ten = `trang-${String(t.SoTrang).padStart(2, '0')}.jpg`;
+      return { ten: `${t.TenAlbum} – trang ${t.SoTrang}`, tenFile: `album${t.IDAlbum}_${ten}`, url: urlXem(t.FileInAnKey + ten, HAN_TAI_THANH_PHAM_PHUT, `${d.MaDonHang}_album${t.IDAlbum}_${ten}`) };
+    }),
     hanLuuTru: d.HanLuuTru, hanLinkGio: 24,
     anh: anh.filter((a) => a.FileThanhPhamKey && !a.DaXoaFile).map((a) => ({
       IDAnh: a.IDAnh, TenFile: a.TenFile,
@@ -245,7 +312,8 @@ router.get('/huy', allow('QuanLy'), asyncHandler(async (req, res) => {
     `SELECT d.IDDonHang, d.MaDonHang, d.TrangThai, kh.HoTen AS TenKhach,
             (SELECT MAX(ThoiGianGui) FROM ThongBao t WHERE t.IDDonHang = d.IDDonHang AND t.IDKhachHang = d.IDKhachHang) AS NhacCuoi
        FROM DonHang d JOIN KhachHang kh ON kh.IDKhachHang = d.IDKhachHang
-      WHERE d.TrangThai IN (?) HAVING NhacCuoi IS NOT NULL AND NhacCuoi < DATE_SUB(NOW(), INTERVAL 30 DAY) ORDER BY NhacCuoi`, [BO_NGANG]);
+      WHERE d.TrangThai IN (?) AND NOT (d.TrangThai = 'ChoTatToan' AND (SELECT v.TienConLai FROM V_CongNoDonHang v WHERE v.IDDonHang = d.IDDonHang) <= 0)
+     HAVING NhacCuoi IS NOT NULL AND NhacCuoi < DATE_SUB(NOW(), INTERVAL 30 DAY) ORDER BY NhacCuoi`, [BO_NGANG]);
   const [hoanTien] = await pool.query(
     `SELECT t.IDThanhToan, t.SoTien, t.TrangThai, t.ThoiGian, d.IDDonHang, d.MaDonHang, kh.HoTen AS TenKhach, kh.SoDienThoai
        FROM ThanhToan t JOIN DonHang d ON d.IDDonHang = t.IDDonHang JOIN KhachHang kh ON kh.IDKhachHang = d.IDKhachHang
@@ -265,6 +333,9 @@ router.post('/don/:id/huy', allow('QuanLy'), asyncHandler(async (req, res) => {
     if (!muc.truocChup) {
       // Đóng đơn bỏ ngang: chỉ khi khách không phản hồi quá 30 ngày sau lần nhắc cuối; không hoàn tiền
       const [[{ nhacCuoi }]] = await conn.query(`SELECT MAX(ThoiGianGui) AS nhacCuoi FROM ThongBao WHERE IDDonHang = ? AND IDKhachHang = ?`, [d.IDDonHang, d.IDKhachHang]);
+      if (d.TrangThai === 'ChoTatToan' && (await congNo(conn, d.IDDonHang)).conLai <= 0) {
+        throw new HttpError(409, 'Khách đã thanh toán đủ: không đóng bỏ ngang được, hãy nhắc hậu kỳ xuất file');
+      }
       if (!BO_NGANG.includes(d.TrangThai) || !nhacCuoi || new Date(nhacCuoi) > new Date(Date.now() - 30 * 86400000)) {
         throw new HttpError(409, 'Đơn đã qua ngày chụp: chỉ đóng bỏ ngang được khi khách không phản hồi quá 30 ngày sau lần nhắc cuối');
       }
@@ -315,7 +386,7 @@ router.post('/hoan-tien/:id/xac-nhan', allow('Sale'), asyncHandler(async (req, r
 const VIEC_NHAC = [
   { loai: 'NhacChonAnh', ten: 'Chưa chốt danh sách ảnh', sql: `d.TrangThai = 'DaChup'` },
   { loai: 'NhacDuyetLayout', ten: 'Chưa duyệt bản nháp album', sql: `d.TrangThai = 'ChoDuyetLayout'` },
-  { loai: 'NhacTatToan', ten: 'Chưa tất toán', sql: `d.TrangThai = 'ChoTatToan'` },
+  { loai: 'NhacTatToan', ten: 'Chưa tất toán', sql: `d.TrangThai = 'ChoTatToan' AND (SELECT v.TienConLai FROM V_CongNoDonHang v WHERE v.IDDonHang = d.IDDonHang) > 0` },
   { loai: 'NhacDanhGia', ten: 'Chưa đánh giá dịch vụ', sql: `d.TrangThai = 'HoanThanh' AND NOT EXISTS (SELECT 1 FROM DanhGia g WHERE g.IDDonHang = d.IDDonHang)` },
 ];
 router.get('/cham-soc', allow('Sale'), asyncHandler(async (req, res) => {

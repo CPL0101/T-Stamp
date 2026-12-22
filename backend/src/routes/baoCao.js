@@ -109,6 +109,8 @@ router.get('/tong-quan', asyncHandler(async (req, res) => {
             (SELECT COUNT(*) FROM DonHang WHERE YeuCauHuy IS NOT NULL) AS YeuCauHuy,
             (SELECT COUNT(*) FROM Album a JOIN DonHang d ON d.IDDonHang = a.IDDonHang WHERE a.TrangThai = 'ChoPhanCong' AND d.TrangThai <> 'DaHuy') AS AlbumChoGiao,
             (SELECT COUNT(*) FROM BuoiChup b JOIN DonHang d ON d.IDDonHang = b.IDDonHang WHERE b.TrangThai = 'ChoXepLich' AND d.TrangThai IN ('DaCoc','DaXepLich')) AS BuoiChoXep,
+            (SELECT COUNT(*) FROM DonHang d JOIN V_CongNoDonHang v ON v.IDDonHang = d.IDDonHang WHERE d.TrangThai = 'ChoTatToan' AND v.TienConLai <= 0) AS ChoXuatFile,
+            (SELECT COUNT(*) FROM DonHang WHERE TrangThai = 'DangIn') AS ChoBanGiao,
             (SELECT COUNT(*) FROM ThanhToan WHERE LoaiThanhToan = 'HoanTien' AND TrangThai = 'ChoXuLy') AS HoanTien,
             (SELECT COUNT(*) FROM DanhGia WHERE SoSao <= 2) AS DanhGiaThap`);
   const [[thang]] = await pool.query(

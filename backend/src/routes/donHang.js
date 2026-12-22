@@ -116,13 +116,16 @@ router.get('/', asyncHandler(async (req, res) => {
   } else if (!['Sale', 'QuanLy'].includes(u.vaiTro)) {
     throw new HttpError(403, 'Bạn không có quyền xem danh sách đơn hàng');
   }
-  if (req.query.trangThai) { where.push('d.TrangThai = ?'); params.push(req.query.trangThai); }
+  // "DaTatToan" không phải trạng thái đơn: là đơn Chờ tất toán đã thu đủ, đang chờ hậu kỳ xuất file
+  if (req.query.trangThai === 'DaTatToan') where.push(`d.TrangThai = 'ChoTatToan' AND v.TienConLai <= 0`);
+  else if (req.query.trangThai === 'ChoTatToan') where.push(`d.TrangThai = 'ChoTatToan' AND v.TienConLai > 0`);
+  else if (req.query.trangThai) { where.push('d.TrangThai = ?'); params.push(req.query.trangThai); }
   if (req.query.q) {
     where.push('(d.MaDonHang LIKE ? OR kh.HoTen LIKE ? OR kh.SoDienThoai LIKE ?)');
     const q = `%${req.query.q}%`; params.push(q, q, q);
   }
   const [rows] = await pool.query(
-    `SELECT d.IDDonHang, d.MaDonHang, d.TrangThai, d.NgayTao, d.HanGiuCho, g.TenGoi, g.LoaiGoi,
+    `SELECT d.IDDonHang, d.MaDonHang, d.TrangThai, d.HinhThucNhan, d.NgayTao, d.HanGiuCho, g.TenGoi, g.LoaiGoi,
             kh.HoTen AS TenKhachHang, kh.SoDienThoai, v.TongGiaTri, v.DaThanhToan, v.TienConLai,
             (SELECT MIN(b.BatDau) FROM BuoiChup b WHERE b.IDDonHang = d.IDDonHang AND b.TrangThai <> 'Huy') AS NgayChup
        FROM DonHang d JOIN GoiDichVu g ON g.IDGoi = d.IDGoi JOIN KhachHang kh ON kh.IDKhachHang = d.IDKhachHang
