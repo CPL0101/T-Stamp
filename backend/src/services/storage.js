@@ -46,7 +46,41 @@ export function kiemTraChuKy(hanhDong, { key, exp, sig }) {
 export async function ghi(key, buffer) {
   const p = duongDan(key);
   await fs.mkdir(path.dirname(p), { recursive: true });
-  await fs.writeFile(p, buffer);
+  // Ghi ra file tạm rồi đổi tên: ghi hỏng (VD ổ đầy) không để lại file dở
+  const tam = `${p}.${crypto.randomUUID()}.tmp`;
+  try { await fs.writeFile(tam, buffer); await fs.rename(tam, p); }
+  catch (e) { await fs.rm(tam, { force: true }); throw e; }
+}
+
+/** Nhân bản file bằng liên kết cứng (không tốn thêm dung lượng); hệ thống file không hỗ trợ thì chép thường. */
+export async function nhanBan(tu, den) {
+  const p = duongDan(den);
+  await fs.mkdir(path.dirname(p), { recursive: true });
+  try { await fs.link(duongDan(tu), p); }
+  catch (e) { if (e.code !== 'EEXIST') await ghi(den, await doc(tu)); }
+}
+
+/** Mọi file trong một thư mục của kho: [{ key, mtime }]. */
+export async function lietKe(thuMuc) {
+  const ds = await fs.readdir(duongDan(thuMuc), { recursive: true, withFileTypes: true }).catch((e) => { if (e.code === 'ENOENT') return []; throw e; });
+  const kq = [];
+  for (const f of ds) {
+    if (!f.isFile()) continue;
+    const p = path.join(f.parentPath, f.name);
+    const st = await fs.stat(p).catch(() => null); // file có thể vừa bị xóa
+    if (st) kq.push({ key: path.relative(goc, p).split(path.sep).join('/'), mtime: st.mtimeMs });
+  }
+  return kq;
+}
+
+/** Dung lượng ổ chứa kho ảnh (MB). */
+export async function dungLuongO() {
+  try {
+    await fs.mkdir(goc, { recursive: true });
+    const s = await fs.statfs(goc);
+    const mb = (n) => Math.round((n * s.bsize) / 1048576);
+    return { tongMB: mb(s.blocks), conMB: mb(s.bavail) };
+  } catch { return null; }
 }
 
 export async function doc(key) {

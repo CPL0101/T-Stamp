@@ -34,15 +34,16 @@ r = await call('GET', '/album/cua-toi', null, tHK2); check('my albums list', r.s
 
 // ---- XL17 tải bản nháp
 r = await call('POST', `/album/${a1.IDAlbum}/tao-trang-mau`, null, tHK); check('other editor cannot upload', r.s === 403, r);
+r = await call('POST', `/album/${a1.IDAlbum}/xin-url`, { soTrang: 1 }, tHK2);
+const putUrl = r.d.ds[0];
+await fetch('http://localhost:' + new URL(B).port + putUrl.url, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: Buffer.from('not a jpeg at all') });
 r = await call('POST', `/album/${a1.IDAlbum}/tao-trang-mau`, null, tHK2); check('demo pages generated', r.s === 200 && r.d.keys.length === a1.SoTrangCamKet, r.d);
 const keys = r.d.keys;
 r = await call('POST', `/album/${a1.IDAlbum}/phien-ban`, { keys: keys.slice(1) }, tHK2); check('wrong page count rejected', r.s === 400 && /cam kết/.test(r.d.message), r);
 r = await call('POST', `/album/${a1.IDAlbum}/phien-ban`, { keys: [...keys.slice(1), 'don/1/album/1/nhap/x.jpg'] }, tHK2); check('foreign key rejected', r.s === 400, r);
-r = await call('POST', `/album/${a1.IDAlbum}/xin-url`, { soTrang: 1 }, tHK2);
-const putUrl = r.d.ds[0];
-await fetch('http://localhost:' + new URL(B).port + putUrl.url, { method: 'PUT', headers: { 'Content-Type': 'image/jpeg' }, body: Buffer.from('not a jpeg at all') });
 r = await call('POST', `/album/${a1.IDAlbum}/phien-ban`, { keys: [...keys.slice(1), putUrl.key] }, tHK2); check('non-JPEG page rejected', r.s === 400 && /JPEG/.test(r.d.message), r);
 r = await call('POST', `/album/${a1.IDAlbum}/phien-ban`, { keys }, tHK2); check('draft v1 uploaded', r.s === 200 && r.d.soPhienBan === 1, r);
+r = await call('POST', `/album/${a1.IDAlbum}/xin-url`, { soTrang: 1 }, tHK2); check('no upload links while awaiting review', r.s === 409, r);
 check('album ChoDuyet, order → ChoDuyetLayout', (await al('00008')).TrangThai === 'ChoDuyet' && (await ttDon(a1.IDDonHang)) === 'ChoDuyetLayout');
 r = await call('POST', `/album/${a1.IDAlbum}/phien-ban`, { keys }, tHK2); check('cannot upload while awaiting review', r.s === 409, r);
 r = await call('GET', '/thong-bao', null, tK2); check('customer notified to review', r.d.ds.some((t) => /bản nháp album v1/.test(t.TieuDe)), r.d.ds.slice(0, 2));

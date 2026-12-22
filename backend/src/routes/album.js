@@ -8,6 +8,7 @@ import { authenticate, allow } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils.js';
 import { baoXuatFile, congNo, doiTrangThai, guiThongBao, kiemTraQuyenXemDon } from '../services/donHang.js';
 import { doc, ghi, tonTai, urlTaiLen, urlXem } from '../services/storage.js';
+import { donTrangDoDang } from '../services/khoAnh.js';
 import { banCoWatermark, keyThumb } from '../services/anh.js';
 
 const router = express.Router();
@@ -219,6 +220,9 @@ router.post('/:id/xin-url', allow('HauKy'), asyncHandler(async (req, res) => {
   laHauKyCuaAlbum(a, req.user);
   const soTrang = Number(req.body.soTrang);
   if (!(Number.isInteger(soTrang) && soTrang > 0 && soTrang <= 200)) throw new HttpError(400, 'Số trang không hợp lệ');
+  if (!['DangThietKe', 'YeuCauSua'].includes(a.TrangThai)) throw new HttpError(409, 'Album không ở bước tải bản nháp');
+  // Bắt đầu lượt tải mới: xóa các trang của lượt trước bị lỗi giữa chừng để không chiếm chỗ
+  await withTransaction(async (conn) => donTrangDoDang(conn, await docAlbum(conn, a.IDAlbum, true)));
   res.json({
     ds: Array.from({ length: soTrang }, () => {
       const key = `${tienToTrang(a)}${crypto.randomUUID()}.jpg`;

@@ -8,7 +8,8 @@ import { pool, withTransaction } from '../db.js';
 import { authenticate, allow } from '../middleware/auth.js';
 import { asyncHandler, HttpError } from '../utils.js';
 import { congNo, doiTrangThai, dsQuanLy as quanLy, guiThongBao, kiemTraQuyenXemDon, TEN_TRANG_THAI } from '../services/donHang.js';
-import { doc, ghi, tonTai, urlXem } from '../services/storage.js';
+import { nhanBan, doc, ghi, tonTai, urlXem } from '../services/storage.js';
+import { config } from '../config.js';
 
 const router = express.Router();
 router.use(authenticate);
@@ -30,15 +31,16 @@ router.get('/xuat-file', allow('HauKy'), asyncHandler(async (req, res) => {
 }));
 
 // Thông số xưởng in: 300 dpi, CMYK, lề xén 3 mm mỗi cạnh (mô phỏng bằng sharp)
+const CHAT_LUONG = config.storage.canhNganToiDaPx ? 80 : 92; // kho nhỏ (bản cloud): nén mạnh hơn
 export async function trangIn(buf) {
   const LE = 35; // 3 mm ở 300 dpi ≈ 35 px
   return sharp(buf).resize(3000, 3000, { fit: 'cover' })
     .extend({ top: LE, bottom: LE, left: LE, right: LE, extendWith: 'mirror' })
-    .toColourspace('cmyk').withMetadata({ density: 300 }).jpeg({ quality: 92 }).toBuffer();
+    .toColourspace('cmyk').withMetadata({ density: 300 }).jpeg({ quality: CHAT_LUONG }).toBuffer();
 }
 
 // Trang album dạng file số cho khách không in: RGB, giữ nguyên khổ, không lề xén
-const trangSo = (buf) => sharp(buf).resize(3000, 3000, { fit: 'inside', withoutEnlargement: true }).toColourspace('srgb').jpeg({ quality: 92 }).toBuffer();
+const trangSo = (buf) => sharp(buf).resize(3000, 3000, { fit: 'inside', withoutEnlargement: true }).toColourspace('srgb').jpeg({ quality: CHAT_LUONG }).toBuffer();
 
 // Đóng đơn: ngày hoàn thành, hạn lưu trữ 6 tháng, điểm tích lũy, mời đánh giá (XL20 bước 1–2)
 async function hoanThanhDon(conn, d, idNguoi, tuTrangThai) {
@@ -111,7 +113,7 @@ router.post('/album/:id/xuat-file', allow('HauKy'), asyncHandler(async (req, res
        JOIN Anh a ON a.IDAnh = c.IDAnh WHERE pc.IDDonHang = ? AND a.FileThanhPhamKey IS NULL AND a.DaXoaFile = FALSE`, [a.IDDonHang]);
   for (const x of anh) {
     const key = x.FileGocKey.replace('/goc/', '/thanhpham/');
-    if (!(await tonTai(key))) await ghi(key, await doc(x.FileGocKey));
+    if (!(await tonTai(key))) await nhanBan(x.FileGocKey, key);
     await pool.query(`UPDATE Anh SET FileThanhPhamKey = ? WHERE IDAnh = ?`, [key, x.IDAnh]);
   }
 

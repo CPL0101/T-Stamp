@@ -2,6 +2,7 @@ import { kiemTraSmtp } from './services/mail.js';
 import express from 'express';
 import path from 'node:path';
 import cors from 'cors';
+import { dungLuongO } from './services/storage.js';
 import { config } from './config.js';
 import { initDb } from './db.js';
 import { seedIfEmpty } from './seed.js';
@@ -30,7 +31,7 @@ const app = express();
 app.use(cors());
 app.use(express.json({ limit: '2mb' }));
 
-app.get('/api/health', (_req, res) => res.json({ ok: true, demoMode: config.demoMode, time: new Date().toISOString() }));
+app.get('/api/health', async (_req, res) => res.json({ ok: true, demoMode: config.demoMode, time: new Date().toISOString(), khoAnh: await dungLuongO() }));
 app.use('/api/auth', authRoutes);
 app.use('/api/nhan-vien', nhanVienRoutes);
 app.use('/api/goi', goiRoutes);
@@ -66,6 +67,9 @@ app.use((err, _req, res, _next) => {
   if (err.type === 'entity.too.large') return res.status(413).json({ message: 'File hoặc dữ liệu gửi lên quá lớn' });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ message: 'Dữ liệu gửi lên không hợp lệ' });
   console.error(err);
+  if (err.code === 'ENOSPC' || err.code === 'EDQUOT') {
+    return res.status(507).json({ message: `Kho ảnh của máy chủ đã đầy nên không lưu được file. ${config.demoMode ? 'Quản lý có thể bấm "↺ Nạp lại dữ liệu mẫu" trong bảng ⇆ Vai trò để giải phóng (sẽ xóa các đơn tự tạo).' : 'Vui lòng báo quản trị hệ thống.'}` });
+  }
   res.status(500).json({ message: 'Lỗi hệ thống, vui lòng thử lại sau' });
 });
 

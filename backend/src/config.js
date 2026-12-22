@@ -51,6 +51,8 @@ export const config = {
     hanXemPhut: 60,
     hanTaiLenPhut: 15,
     dungLuongToiDaMB: 30,
+    // Ổ lưu của bản cloud nhỏ (vài trăm MB): thu nhỏ ảnh tải lên còn cạnh ngắn 2000 px. 0 = giữ nguyên ảnh gốc
+    canhNganToiDaPx: Number(env.ANH_CANH_NGAN_TOI_DA ?? (volume ? 2000 : 0)),
   },
   // Giờ hoạt động: studio 08:00–21:00; buổi chụp ngoại cảnh được kéo dài đến 23:00 (concept buổi tối)
   gioMoCua: 8,

@@ -5,6 +5,7 @@ import { pool, withTransaction } from '../db.js';
 import { doiTrangThai, guiThongBao } from './donHang.js';
 import { xoa } from './storage.js';
 import { thuLaiPreview } from './anh.js';
+import { donFileRac } from './khoAnh.js';
 
 export async function huyGiuChoQuaHan() {
   const [ds] = await pool.query(`SELECT IDDonHang FROM DonHang WHERE TrangThai = 'ChoCoc' AND HanGiuCho <= NOW()`);
@@ -109,6 +110,8 @@ export function startCron() {
     nhacTuDong().catch((e) => console.error('[cron] nhắc', e.message)); // XL21
     donDuLieuHetHan().catch((e) => console.error('[cron] lưu trữ', e.message)); // XL27
   };
-  chay();
+  const donRac = () => donFileRac().catch((e) => console.error('[cron] dọn file', e.message));
+  chay(); donRac();
   setInterval(chay, 60 * 1000);
+  setInterval(donRac, 3600 * 1000);
 }

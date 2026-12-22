@@ -3,6 +3,7 @@ import express from 'express';
 import { config } from '../config.js';
 import { asyncHandler, HttpError } from '../utils.js';
 import { kiemTraChuKy, ghi, tonTai, duongDanFile } from '../services/storage.js';
+import { thuNho } from '../services/khoAnh.js';
 
 const router = express.Router();
 
@@ -21,7 +22,7 @@ router.put('/upload',
     const loi = kiemTraChuKy('PUT', req.query);
     if (loi) throw new HttpError(403, loi);
     if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'File rỗng');
-    await ghi(req.query.key, req.body);
+    await ghi(req.query.key, await thuNho(req.body));
     res.json({ ok: true, kichThuoc: req.body.length });
   }));
 

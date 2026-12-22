@@ -124,3 +124,12 @@ Ghi chú: báo cáo dự kiến MinIO; bản demo dùng kho lưu trữ cục b�
 - [x] Nút **"⏩ Tua đến giờ chụp (demo)"** ở Lịch chụp của tôi: dời buổi chụp đã xếp lịch về thời điểm hiện tại, giữ nguyên thời lượng, phòng và ekip (`POST /api/demo/buoi/:id/den-gio`)
 - [x] Chỉ có ở chế độ demo và chỉ cho nhiếp ảnh viên được phân công; quy tắc "bắt đầu từ 30 phút trước giờ chụp" (XL14) giữ nguyên nên không cần sửa báo cáo
 - [x] Kiểm thử: `tests/vongdoi.test.mjs` 23 ca, chạy trọn vòng đời một đơn mới từ đặt lịch đến đánh giá (tổng 314 ca qua `npm run test:api`)
+
+## Sửa lỗi – Tải bản nháp album báo "Lỗi hệ thống" trên Railway (22/12/2026)
+- **Nguyên nhân:** ổ lưu ảnh trên Railway đầy. Ảnh máy ảnh nặng 5–15 MB, album 35 trang cần vài trăm MB; mỗi lượt tải lỗi còn để lại các trang đã tải.
+- [x] Bản cloud thu nhỏ ảnh tải lên còn cạnh ngắn 2000 px (`ANH_CANH_NGAN_TOI_DA`, 0 = tắt); bản chạy trên máy và Docker vẫn giữ nguyên ảnh gốc
+- [x] Bắt đầu lượt tải mới thì xóa các trang của lượt lỗi trước; mỗi giờ dọn file tải dở quá 2 giờ
+- [x] Ảnh thành phẩm dùng liên kết cứng tới ảnh gốc nên không tốn thêm chỗ; ghi hỏng không để lại file dở
+- [x] Ổ đầy thì báo rõ (mã 507) thay cho "Lỗi hệ thống"; `/api/health` có thêm dung lượng kho ảnh
+- [x] Kiểm thử: 315/315 ca; thử riêng 35 trang ảnh 24 MP trên ổ 450 MB, từ lúc ổ đầy đến khi xuất file in
+
