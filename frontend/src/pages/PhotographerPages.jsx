@@ -10,10 +10,17 @@ const pad = (n) => String(n).padStart(2, '0');
 const ngayStr = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const BuoiBadge = ({ tt }) => <span className={`badge buoi-${tt}`}>{TEN_BUOI[tt]}</span>;
 
-function TheBuoiChup({ b, onDone }) {
+function TheBuoiChup({ b, onDone, vuaTua, onTua }) {
+  const theRef = useRef();
   const [ghiChu, setGhiChu] = useState(b.GhiChuPhatSinh || '');
   const [pp, setPp] = useState(null);
-  const [msg, setMsg] = useState(null);
+  const [msg, setMsg] = useState(vuaTua ? { type: 'success', text: vuaTua } : null);
+  useEffect(() => { if (vuaTua) theRef.current?.scrollIntoView({ block: 'center' }); }, [vuaTua]);
+  const tua = async () => {
+    setMsg(null);
+    try { onTua(b.IDBuoiChup, (await api(`/demo/buoi/${b.IDBuoiChup}/den-gio`, { method: 'POST' })).message); }
+    catch (e) { setMsg({ text: e.message }); }
+  };
   const run = async (fn) => {
     setMsg(null);
     try { const r = await fn(); setMsg({ type: 'success', text: r.message }); onDone(); return true; }
@@ -26,7 +33,7 @@ function TheBuoiChup({ b, onDone }) {
   };
   const qua = new Date(b.KetThuc) < new Date() && b.TrangThai === 'DaXepLich';
   return (
-    <div className={`card shoot st-buoi-${b.TrangThai}`}>
+    <div ref={theRef} className={`card shoot st-buoi-${b.TrangThai}`}>
       <div className="shoot-main">
         <div className="shoot-time"><b>{fmtGio(b.BatDau)}</b><span>{fmtGio(b.KetThuc)}</span></div>
         <div className="shoot-info">
@@ -41,6 +48,7 @@ function TheBuoiChup({ b, onDone }) {
             <>
               <button className="btn" disabled={!b.coTheBatDau} onClick={() => doiTrangThai('DangChup')}>▶ Bắt đầu chụp</button>
               {!b.coTheBatDau && <small className="muted center">Mở lúc {fmtNgayGio(new Date(new Date(b.BatDau).getTime() - 30 * 60000))}</small>}
+              {b.coTheTua && <button className="btn-ghost small" onClick={tua} title="Chỉ có ở chế độ demo: dời buổi chụp về thời điểm hiện tại">⏩ Tua đến giờ chụp (demo)</button>}
             </>
           )}
           {b.TrangThai === 'DangChup' && <button className="btn" onClick={() => doiTrangThai('HoanThanh')}>✓ Hoàn thành</button>}
@@ -85,6 +93,7 @@ export function ShootSchedulePage() {
   const [den, setDen] = useState(ngayStr(new Date(Date.now() + 30 * 86400000)));
   const [ds, setDs] = useState(null);
   const [err, setErr] = useState('');
+  const [vuaTua, setVuaTua] = useState(null); // buổi vừa tua sẽ chuyển lên nhóm "Hôm nay"
   const load = useCallback(() => api(`/lich-chup?tu=${tu}&den=${den}`).then(setDs).catch((e) => setErr(e.message)), [tu, den]);
   useEffect(() => { load(); }, [load]);
   const nhom = [];
@@ -109,7 +118,8 @@ export function ShootSchedulePage() {
       {nhom.map(([ngay, list]) => (
         <div key={ngay} className="day-group">
           <h3 className="day-title">{fmtNgay(ngay + 'T00:00')} {ngay === homNay && <span className="tag warn">Hôm nay</span>}</h3>
-          {list.map((b) => <TheBuoiChup key={b.IDBuoiChup} b={b} onDone={load} />)}
+          {list.map((b) => <TheBuoiChup key={b.IDBuoiChup} b={b} onDone={load} vuaTua={vuaTua?.id === b.IDBuoiChup ? vuaTua.text : null}
+            onTua={async (id, text) => { await load(); setVuaTua({ id, text }); }} />)}
         </div>
       ))}
     </div>

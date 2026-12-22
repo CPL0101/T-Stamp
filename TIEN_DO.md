@@ -119,3 +119,8 @@ Ghi chú: báo cáo dự kiến MinIO; bản demo dùng kho lưu trữ cục b�
 - [x] Nhắc ekip một lần nếu buổi chụp xong quá 24 giờ mà chưa gửi ảnh
 - [x] Kiểm thử: `tests/dot3.test.mjs` tăng lên 77 ca (tổng 291 ca qua `npm run test:api`)
 - **Cần bổ sung vào báo cáo:** cột `BuoiChup.NgayGuiAnh`; điều kiện chuyển "Đã xếp lịch → Đã chụp"; XL14, XL15; số ca kiểm thử.
+
+## Bổ sung – Tua đến giờ chụp khi trình diễn ✅ (đã kiểm thử 22/12/2026)
+- [x] Nút **"⏩ Tua đến giờ chụp (demo)"** ở Lịch chụp của tôi: dời buổi chụp đã xếp lịch về thời điểm hiện tại, giữ nguyên thời lượng, phòng và ekip (`POST /api/demo/buoi/:id/den-gio`)
+- [x] Chỉ có ở chế độ demo và chỉ cho nhiếp ảnh viên được phân công; quy tắc "bắt đầu từ 30 phút trước giờ chụp" (XL14) giữ nguyên nên không cần sửa báo cáo
+- [x] Kiểm thử: `tests/vongdoi.test.mjs` 23 ca, chạy trọn vòng đời một đơn mới từ đặt lịch đến đánh giá (tổng 314 ca qua `npm run test:api`)

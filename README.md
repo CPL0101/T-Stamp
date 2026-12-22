@@ -51,6 +51,8 @@ Mật khẩu chung cho mọi tài khoản demo: **`Tstamp@2026`**
 | Khách hàng | khach4@tstamp.test | Mai Phương Thảo |
 
 **Đổi vai trò nhanh:** góc phải dưới màn hình có nút **⇆ Vai trò** (chỉ hiện ở chế độ demo) để chuyển sang tài khoản vai trò khác mà không cần đăng xuất.
+
+**Không phải chờ đến ngày chụp:** sau khi Quản lý xếp lịch, đổi sang nhiếp ảnh viên được phân công, vào **Lịch chụp của tôi** và bấm **⏩ Tua đến giờ chụp (demo)**. Buổi chụp được dời về hiện tại và bấm **Bắt đầu chụp** được ngay.
 **Demo nhiều vai trò cùng lúc:** mỗi tab trình duyệt giữ phiên đăng nhập riêng, nên có thể mở nhiều tab, mỗi tab một vai trò.
 
 **Demo đăng ký có OTP liên kết hồ sơ cũ:** đăng ký tài khoản mới với số điện thoại `0912000099` (hồ sơ do Sale tạo hộ, chưa có tài khoản). Hệ thống yêu cầu OTP; ở chế độ demo mã OTP hiển thị ngay trên màn hình.

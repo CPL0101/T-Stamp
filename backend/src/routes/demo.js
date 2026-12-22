@@ -48,4 +48,19 @@ router.post('/nap-lai-du-lieu', authenticate, allow('QuanLy'), asyncHandler(asyn
   res.json({ message: 'Đã nạp lại dữ liệu mẫu. Vui lòng đăng nhập lại.' });
 }));
 
+// Tua đến giờ chụp: dời buổi chụp đã xếp lịch về thời điểm hiện tại (giữ nguyên thời lượng, ekip, phòng) để
+// trình diễn tiếp vòng đời đơn mà không phải chờ. Quy tắc "bắt đầu từ 30 phút trước giờ chụp" (XL14) giữ nguyên.
+router.post('/buoi/:id/den-gio', authenticate, allow('NhiepAnh'), asyncHandler(async (req, res) => {
+  const [[b]] = await pool.query(
+    `SELECT b.*, d.MaDonHang, d.TrangThai AS TrangThaiDon FROM BuoiChup b JOIN DonHang d ON d.IDDonHang = b.IDDonHang
+       JOIN PhanCongChup pc ON pc.IDBuoiChup = b.IDBuoiChup AND pc.IDNhanVien = ? WHERE b.IDBuoiChup = ?`, [req.user.idNhanVien, req.params.id]);
+  if (!b) throw new HttpError(404, 'Không tìm thấy buổi chụp được phân công cho bạn');
+  if (b.TrangThai !== 'DaXepLich' || b.TrangThaiDon !== 'DaXepLich') throw new HttpError(409, 'Chỉ tua được buổi chụp của đơn đang ở trạng thái "Đã xếp lịch"');
+  // MySQL gán lần lượt từ trái sang phải: tính KetThuc theo BatDau cũ trước, rồi mới đổi BatDau
+  await pool.query(
+    `UPDATE BuoiChup SET KetThuc = DATE_ADD(NOW(), INTERVAL TIMESTAMPDIFF(MINUTE, BatDau, KetThuc) MINUTE), BatDau = NOW()
+      WHERE IDBuoiChup = ? AND TrangThai = 'DaXepLich'`, [b.IDBuoiChup]);
+  res.json({ message: `Đã tua buổi chụp ${b.MaDonHang} từ ${new Date(b.BatDau).toLocaleString('vi-VN')} về bây giờ. Bấm "Bắt đầu chụp" để tiếp tục.` });
+}));
+
 export default router;

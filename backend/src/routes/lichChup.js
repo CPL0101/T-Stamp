@@ -53,6 +53,7 @@ router.get('/', asyncHandler(async (req, res) => {
   res.json(ds.map((b) => ({
     ...b,
     phuPhi: pp.filter((p) => p.IDBuoiChup === b.IDBuoiChup),
+    coTheTua: config.demoMode && b.TrangThai === 'DaXepLich' && b.TrangThaiDon === 'DaXepLich' && bayGio < new Date(b.BatDau).getTime() - 30 * 60000,
     coTheBatDau: b.TrangThai === 'DaXepLich' && bayGio >= new Date(b.BatDau).getTime() - 30 * 60000,
   })));
 }));
