@@ -331,7 +331,7 @@ table.clickable tbody tr:hover td { background: var(--cream); }
 .shoot.st-buoi-DangChup { border-left-color: #d89a2b; }
 .shoot.st-buoi-HoanThanh { border-left-color: var(--ok); }
 .shoot.st-buoi-DaXepLich { border-left-color: #4048a8; }
-.shoot-actions { display: flex; flex-direction: column; gap: 6px; align-items: stretch; min-width: 150px; }
+.shoot-actions { display: flex; flex-direction: column; gap: 6px; align-items: stretch; min-width: 150px; max-width: 230px; }
 .shoot-extra { border-top: 1px dashed var(--line); margin-top: 12px; padding-top: 8px; }
 .pp-form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .pp-form input { flex: 1; min-width: 160px; }
