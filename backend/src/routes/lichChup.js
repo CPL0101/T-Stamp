@@ -41,7 +41,8 @@ router.get('/', asyncHandler(async (req, res) => {
             g.TenGoi, g.ThoiLuongPhut, kh.HoTen AS TenKhachHang, kh.SoDienThoai,
             (SELECT GROUP_CONCAT(CONCAT(n.HoTen, IF(x.VaiTroTrongCa = 'ThoChinh', ' (chính)', '')) SEPARATOR ', ')
                FROM PhanCongChup x JOIN NhanVien n ON n.IDNhanVien = x.IDNhanVien WHERE x.IDBuoiChup = b.IDBuoiChup) AS Ekip,
-            (SELECT COUNT(*) FROM Anh a WHERE a.IDBuoiChup = b.IDBuoiChup AND a.DaXoaFile = FALSE) AS SoAnh
+            (SELECT COUNT(*) FROM Anh a WHERE a.IDBuoiChup = b.IDBuoiChup AND a.DaXoaFile = FALSE) AS SoAnh,
+            (SELECT COUNT(*) FROM BuoiChup y WHERE y.IDDonHang = b.IDDonHang AND y.TrangThai = 'ChoXepLich') AS SoBuoiChoXep
        FROM BuoiChup b JOIN PhanCongChup pc ON pc.IDBuoiChup = b.IDBuoiChup AND pc.IDNhanVien = ?
        JOIN DonHang d ON d.IDDonHang = b.IDDonHang JOIN GoiDichVu g ON g.IDGoi = d.IDGoi
        JOIN KhachHang kh ON kh.IDKhachHang = d.IDKhachHang LEFT JOIN PhongChup p ON p.IDPhong = b.IDPhong
@@ -54,7 +55,7 @@ router.get('/', asyncHandler(async (req, res) => {
     ...b,
     phuPhi: pp.filter((p) => p.IDBuoiChup === b.IDBuoiChup),
     coTheTua: config.demoMode && b.TrangThai === 'DaXepLich' && b.TrangThaiDon === 'DaXepLich' && bayGio < new Date(b.BatDau).getTime() - 30 * 60000,
-    coTheBatDau: b.TrangThai === 'DaXepLich' && bayGio >= new Date(b.BatDau).getTime() - 30 * 60000,
+    coTheBatDau: b.TrangThai === 'DaXepLich' && b.TrangThaiDon === 'DaXepLich' && bayGio >= new Date(b.BatDau).getTime() - 30 * 60000,
   })));
 }));
 
@@ -64,6 +65,7 @@ router.patch('/:id/trang-thai', asyncHandler(async (req, res) => {
   if (!['DangChup', 'HoanThanh'].includes(trangThai)) throw new HttpError(400, 'Trạng thái không hợp lệ');
   const b = await withTransaction(async (conn) => {
     const b = await buoiCuaToi(conn, req.params.id, req.user.idNhanVien, true);
+    if (b.TrangThaiDon === 'DaCoc') throw new HttpError(409, 'Đơn còn buổi chụp chưa xếp lịch. Quản lý cần xếp đủ các buổi trong trang Điều phối lịch trước khi bắt đầu chụp');
     if (b.TrangThaiDon !== 'DaXepLich') throw new HttpError(409, 'Đơn hàng không ở trạng thái "Đã xếp lịch"');
     if (trangThai === 'DangChup') {
       if (b.TrangThai !== 'DaXepLich') throw new HttpError(409, 'Chỉ bắt đầu được buổi chụp đang ở trạng thái "Đã xếp lịch"');

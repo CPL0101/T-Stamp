@@ -133,3 +133,8 @@ Ghi chú: báo cáo dự kiến MinIO; bản demo dùng kho lưu trữ cục b�
 - [x] Ổ đầy thì báo rõ (mã 507) thay cho "Lỗi hệ thống"; `/api/health` có thêm dung lượng kho ảnh
 - [x] Kiểm thử: 315/315 ca; thử riêng 35 trang ảnh 24 MP trên ổ 450 MB, từ lúc ổ đầy đến khi xuất file in
 
+
+## Sửa – Đơn nhiều buổi mới xếp lịch một phần (23/12/2026)
+- **Hiện tượng:** gói 2 buổi mới xếp 1 buổi thì đơn vẫn là "Đã cọc", nên chưa bắt đầu chụp và chưa có nút tua; trang Lịch chụp của tôi không nói lý do mà còn hiện "Mở lúc …".
+- [x] Thẻ buổi chụp ghi rõ đơn còn bao nhiêu buổi chưa xếp lịch; nút "Bắt đầu chụp" chỉ bật khi đơn đã xếp đủ lịch. Quy tắc trong báo cáo giữ nguyên.
+- [x] Kiểm thử: `tests/vongdoi.test.mjs` tăng lên 28 ca (tổng 320 ca)

@@ -75,5 +75,28 @@ r = await call('POST', `/hoan-tat/album/${al}/xuat-file`, null, tHK); check('exp
 r = await call('POST', `/hoan-tat/don/${D}/ban-giao`, null, tSale); check('handed over → Hoàn thành', r.s === 200 && (await don()).TrangThai === 'HoanThanh', r);
 r = await call('POST', `/hoan-tat/don/${D}/danh-gia`, { soSao: 5, noiDung: 'Tuyệt vời' }, tKH); check('reviewed', r.s === 201, r);
 
+// Gói hai buổi: mới xếp một buổi thì chưa bắt đầu, chưa tua được và trang phải nói rõ lý do
+const vip = (goi.goi || goi).find((x) => x.SoBuoiChup === 2);
+for (let i = 12; i < 28; i++) {
+  const luc = (n) => { const d = new Date(Date.now() + n * 86400000); d.setHours(10, 0, 0, 0); return d.toISOString(); };
+  r = await call('POST', '/don-hang', { idGoi: vip.IDGoi, buoi: [i, i + 1].map((n) => ({ batDau: luc(n), ngoaiCanh: true, diaDiem: 'Công viên' })) }, tKH);
+  if (r.s !== 409) break;
+}
+check('book two-session package', r.s === 201, r);
+const D2 = r.d.idDonHang;
+r = await call('POST', `/thanh-toan/don/${D2}/tao-giao-dich`, {}, tKH);
+await call('POST', `/cong-gia-lap/${JSON.stringify(r.d).match(/TS\d{15,}/)[0]}/ket-qua`, { thanhCong: true });
+const [b1, b2] = (await call('GET', `/don-hang/${D2}`, null, tQL)).d.buoiChup.map((x) => x.IDBuoiChup);
+const xep = (id) => call('PUT', `/dieu-phoi/buoi/${id}`, { idThoChinh: dp.nhiepAnh.find((n) => n.HoTen === 'Phạm Đức Anh').IDNhanVien, ngoaiCanh: true, diaDiem: 'Công viên', phutDiChuyen: 0 }, tQL);
+const xem = async () => (await call('GET', '/lich-chup', null, tNA)).d.find((x) => x.IDBuoiChup === b1);
+r = await xep(b1); b = await xem();
+check('one of two scheduled: reason given, no skip', r.s === 200 && b?.TrangThaiDon === 'DaCoc' && Number(b.SoBuoiChoXep) === 1 && !b.coTheTua && !b.coTheBatDau, [r, b]);
+r = await call('PATCH', `/lich-chup/${b1}/trang-thai`, { trangThai: 'DangChup' }, tNA);
+check('start refused with the reason', r.s === 409 && /chưa xếp lịch/.test(r.d?.message || r.d?.error || JSON.stringify(r.d)), r);
+r = await xep(b2); b = await xem();
+check('both scheduled: skip offered', r.s === 200 && b.TrangThaiDon === 'DaXepLich' && Number(b.SoBuoiChoXep) === 0 && b.coTheTua, [r, b]);
+r = await call('POST', `/demo/buoi/${b1}/den-gio`, null, tNA);
+r = await call('PATCH', `/lich-chup/${b1}/trang-thai`, { trangThai: 'DangChup' }, tNA); check('two-session order starts after skip', r.s === 200, r);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

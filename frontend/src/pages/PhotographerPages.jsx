@@ -47,7 +47,8 @@ function TheBuoiChup({ b, onDone, vuaTua, onTua }) {
           {b.TrangThai === 'DaXepLich' && (
             <>
               <button className="btn" disabled={!b.coTheBatDau} onClick={() => doiTrangThai('DangChup')}>▶ Bắt đầu chụp</button>
-              {!b.coTheBatDau && <small className="muted center">Mở lúc {fmtNgayGio(new Date(new Date(b.BatDau).getTime() - 30 * 60000))}</small>}
+              {b.TrangThaiDon === 'DaCoc' && <small className="warn-text center">Đơn còn {b.SoBuoiChoXep} buổi chưa xếp lịch. Chờ Quản lý xếp đủ lịch mới bắt đầu được.</small>}
+              {b.TrangThaiDon === 'DaXepLich' && !b.coTheBatDau && <small className="muted center">Mở lúc {fmtNgayGio(new Date(new Date(b.BatDau).getTime() - 30 * 60000))}</small>}
               {b.coTheTua && <button className="btn-ghost small" onClick={tua} title="Chỉ có ở chế độ demo: dời buổi chụp về thời điểm hiện tại">⏩ Tua đến giờ chụp (demo)</button>}
             </>
           )}
