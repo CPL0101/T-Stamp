@@ -96,7 +96,7 @@ export function RegisterPage() {
         <p className="hint">Mật khẩu tối thiểu 8 ký tự, gồm cả chữ và số.</p>
         <label className="check">
           <input type="checkbox" checked={form.dongYDieuKhoan} onChange={set('dongYDieuKhoan')} disabled={!!otpInfo} />
-          <span>Tôi đồng ý cho T-Stamp Studio lưu trữ và xử lý dữ liệu cá nhân theo Nghị định 13/2023/NĐ-CP.</span>
+          <span>Tôi đồng ý cho T-Stamp Studio lưu trữ và xử lý dữ liệu cá nhân theo Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15.</span>
         </label>
         {otpInfo && (
           <div className="otp-box">

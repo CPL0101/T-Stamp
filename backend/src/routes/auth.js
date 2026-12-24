@@ -102,7 +102,7 @@ router.post('/dang-ky', asyncHandler(async (req, res) => {
   if (!SDT_RE.test(sdt)) throw new HttpError(400, 'Số điện thoại phải gồm đúng 10 chữ số, bắt đầu bằng 0');
   if (!MATKHAU_RE.test(b.matKhau)) throw new HttpError(400, 'Mật khẩu tối thiểu 8 ký tự, có cả chữ và số');
   if (b.matKhau !== b.xacNhanMatKhau) throw new HttpError(400, 'Xác nhận mật khẩu không khớp');
-  if (!b.dongYDieuKhoan) throw new HttpError(400, 'Bạn cần đồng ý điều khoản xử lý dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP)');
+  if (!b.dongYDieuKhoan) throw new HttpError(400, 'Bạn cần đồng ý điều khoản xử lý dữ liệu cá nhân (Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15)');
 
   const [[trungEmail]] = await pool.query(`SELECT IDNguoiDung FROM NguoiDung WHERE Email = ?`, [email]);
   if (trungEmail) throw new HttpError(409, 'Email đã được sử dụng');

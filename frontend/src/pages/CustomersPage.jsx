@@ -74,7 +74,7 @@ export default function CustomersPage() {
               </div>
               <label>Nhu cầu / ghi chú<textarea rows={3} value={form.ghiChu} onChange={(e) => setForm({ ...form, ghiChu: e.target.value })} /></label>
               <label className="check"><input type="checkbox" checked={form.dongYLuuThongTin} onChange={(e) => setForm({ ...form, dongYLuuThongTin: e.target.checked })} />
-                <span>Khách đã đồng ý cho studio lưu thông tin cá nhân (Nghị định 13/2023/NĐ-CP)</span></label>
+                <span>Khách đã đồng ý cho studio lưu thông tin cá nhân (Luật Bảo vệ dữ liệu cá nhân số 91/2025/QH15)</span></label>
               <div className="row-actions"><button className="btn">Tạo hồ sơ</button><button type="button" className="btn-ghost" onClick={() => setForm(null)}>Hủy</button></div>
             </form>
           )}

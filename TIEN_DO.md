@@ -8,7 +8,7 @@ File này ghi lại đã làm gì và việc tiếp theo, để bất kỳ phiê
   - Cột bổ sung so với báo cáo: `GoiDichVu.MoTa`, `PhuPhi.LyDoTuChoi`, `GhimNhanXet.NgayTao`, `ThongBao.TieuDe/NoiDung/DaDoc`, `PhienChonAnh.LyDoMoLai`, `DonHang.YeuCauHuy/NgayYeuCauHuy`
 - [x] Backend tự tạo CSDL khi khởi động lần đầu và nạp dữ liệu mẫu (`seed.js`)
 - [x] XL01 Đăng nhập: bcrypt, sai 5 lần khóa 15 phút, quên mật khẩu (link 15 phút, dùng một lần)
-- [x] XL23 Đăng ký khách hàng: kiểm tra định dạng, đồng ý NĐ 13/2023, OTP liên kết hồ sơ do Sale tạo hộ
+- [x] XL23 Đăng ký khách hàng: kiểm tra định dạng, đồng ý xử lý dữ liệu cá nhân theo Luật 91/2025/QH15, OTP liên kết hồ sơ do Sale tạo hộ
 - [x] XL23 Quản lý tài khoản nhân viên: cấp tài khoản + email kích hoạt 24h, đổi vai trò (hiệu lực lần đăng nhập sau), vô hiệu hóa (chặn khi còn việc), kích hoạt lại
 - [x] Phân quyền 5 vai trò ở backend (`allow()`, Quản lý kế thừa Sale) và giao diện (`RequireRole`)
 - [x] Giao diện: trang chủ + bảng giá gói, đăng nhập/đăng ký/quên/đặt mật khẩu, layout khách hàng, layout quản trị có menu theo vai trò, trang Tài khoản & phân quyền
@@ -20,7 +20,7 @@ File này ghi lại đã làm gì và việc tiếp theo, để bất kỳ phiê
 ## Đợt 2 – Đặt lịch, thanh toán cọc, xếp lịch ✅ (đã kiểm thử 21/12/2026)
 - [x] XL24 Quản lý gói và dịch vụ phụ trợ (thêm, sửa, ẩn; gói đã có đơn chỉ được ẩn)
 - [x] XL06 Đặt lịch + giữ chỗ 30 phút: giờ mở cửa 08–21, đặt trước ≥ 24h, kiểm tra còn thợ/phòng trong transaction có khóa
-- [x] Sale tạo đơn hộ khách, quản lý hồ sơ khách (tra cứu SĐT, ghi chú, đồng ý NĐ 13/2023)
+- [x] Sale tạo đơn hộ khách, quản lý hồ sơ khách (tra cứu SĐT, ghi chú, đồng ý xử lý dữ liệu cá nhân theo Luật 91/2025/QH15)
 - [x] XL09 Cron hủy giữ chỗ quá hạn (chạy mỗi 60 giây)
 - [x] XL07/XL08 Thanh toán cọc: cổng giả lập SandboxPay + IPN (chữ ký HMAC, chống trùng MaGiaoDichCong); thu tại quầy, phiếu thu in được
 - [x] XL12 Điều phối lịch chụp: thợ chính/phụ, phòng hoặc ngoại cảnh + thời gian di chuyển, chặn trùng thợ/phòng, phòng bảo trì
